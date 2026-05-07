@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "Boate Swing"
+title = "MixClub"
 version = "1.0.0"
 id = "artifacts/boate-swing"
 router = "path"
