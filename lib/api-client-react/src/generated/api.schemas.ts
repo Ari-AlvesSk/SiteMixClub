@@ -83,6 +83,18 @@ export interface EventConfigInput {
   eventLocation?: string;
 }
 
+export interface GalleryImage {
+  id: string;
+  imageUrl: string;
+  order?: number;
+  createdAt: string;
+}
+
+export interface GalleryImageInput {
+  imageUrl: string;
+  order?: number;
+}
+
 export interface ErrorResponse {
   error: string;
 }

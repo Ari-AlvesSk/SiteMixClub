@@ -1,40 +1,22 @@
-import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { useGetEventConfig } from "@workspace/api-client-react";
+import { useListPosts } from "@workspace/api-client-react";
 import { MapPin, Calendar } from "lucide-react";
 import heroImg from "@/assets/images/hero.png";
 
-function useCountdown(eventDate: string | null | undefined) {
-  const [timeLeft, setTimeLeft] = useState<{ days: number; hours: number; minutes: number; seconds: number } | null>(null);
-
-  useEffect(() => {
-    if (!eventDate) { setTimeLeft(null); return; }
-
-    const calc = () => {
-      const diff = Math.floor((new Date(eventDate).getTime() - Date.now()) / 1000);
-      if (diff <= 0) { setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 }); return; }
-      setTimeLeft({
-        days: Math.floor(diff / 86400),
-        hours: Math.floor((diff % 86400) / 3600),
-        minutes: Math.floor((diff % 3600) / 60),
-        seconds: diff % 60,
-      });
-    };
-
-    calc();
-    const id = setInterval(calc, 1000);
-    return () => clearInterval(id);
-  }, [eventDate]);
-
-  return timeLeft;
+function formatEventDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
 }
 
-const LABELS: Record<string, string> = { days: "Dias", hours: "Horas", minutes: "Min", seconds: "Seg" };
-
 export default function Hero() {
-  const { data: config } = useGetEventConfig();
-  const timeLeft = useCountdown(config?.eventDate);
+  const { data: postsData } = useListPosts();
+  const posts = Array.isArray(postsData) ? postsData : [];
+
+  const now = Date.now();
+  const nextPost = posts
+    .filter((p) => p.eventDate && new Date(p.eventDate).getTime() > now)
+    .sort((a, b) => new Date(a.eventDate!).getTime() - new Date(b.eventDate!).getTime())[0];
 
   return (
     <section id="inicio" className="relative h-[100dvh] flex items-center justify-center overflow-hidden bg-background">
@@ -64,7 +46,7 @@ export default function Hero() {
           transition={{ duration: 1.2, delay: 0.4 }}
         >
           <h1 className="text-7xl md:text-9xl lg:text-[10rem] font-display text-primary mb-6 drop-shadow-2xl">
-            Mix
+            Mix Club
           </h1>
         </motion.div>
 
@@ -91,41 +73,23 @@ export default function Hero() {
           </Button>
         </motion.div>
 
-        {/* Countdown Timer */}
-        {config?.eventDate && (
+        {nextPost && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 1 }}
             className="mt-16"
           >
-            <div className="inline-block border border-primary/20 bg-background/60 backdrop-blur-md px-8 py-6">
-              <div className="flex items-center justify-center gap-2 mb-5 text-primary/70 text-xs uppercase tracking-[0.3em]">
-                <Calendar size={12} />
-                <span>{config.eventName || "Próxima Festa"}</span>
-                {config.eventLocation && (
-                  <>
-                    <span className="text-primary/30">·</span>
-                    <MapPin size={12} />
-                    <span>{config.eventLocation}</span>
-                  </>
-                )}
+            <div className="inline-block border border-primary/20 bg-background/60 backdrop-blur-md px-8 py-5">
+              <p className="text-primary/60 text-xs uppercase tracking-[0.3em] mb-1">Próxima Festa</p>
+              <p className="font-display text-2xl text-primary mb-2">{nextPost.title}</p>
+              <div className="flex items-center justify-center gap-3 text-foreground/50 text-xs uppercase tracking-widest">
+                <Calendar size={12} className="text-primary/60" />
+                <span>{formatEventDate(nextPost.eventDate!)}</span>
               </div>
-
-              {timeLeft && (
-                <div className="flex gap-6 md:gap-10 justify-center text-center">
-                  {Object.entries(timeLeft).map(([unit, value]) => (
-                    <div key={unit} className="flex flex-col items-center">
-                      <span className="font-display text-4xl md:text-6xl text-primary drop-shadow-[0_0_15px_rgba(203,165,78,0.5)]">
-                        {String(value).padStart(2, "0")}
-                      </span>
-                      <span className="text-foreground/40 text-xs uppercase tracking-widest mt-2">
-                        {LABELS[unit]}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <p className="text-foreground/40 text-xs mt-2 uppercase tracking-widest">
+                Ver contagem regressiva na aba Festas
+              </p>
             </div>
           </motion.div>
         )}

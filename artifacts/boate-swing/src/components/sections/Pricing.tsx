@@ -48,7 +48,7 @@ export default function Pricing() {
           </div>
         )}
 
-        {!isLoading && tickets && tickets.length > 0 && (
+        {!isLoading && Array.isArray(tickets) && tickets.length > 0 && (
           <div className={`grid gap-6 max-w-5xl mx-auto ${tickets.length === 1 ? "max-w-sm" : tickets.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
             {tickets.map((ticket, i) => {
               const isHighlight = i === Math.floor(tickets.length / 2);
@@ -110,7 +110,7 @@ export default function Pricing() {
           </div>
         )}
 
-        {!isLoading && (!tickets || tickets.length === 0) && (
+        {!isLoading && (!Array.isArray(tickets) || tickets.length === 0) && (
           <div className="text-center py-20 border border-border text-foreground/30 text-sm uppercase tracking-widest">
             Preços em breve
           </div>

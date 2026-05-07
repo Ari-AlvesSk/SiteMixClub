@@ -19,6 +19,8 @@ tags:
     description: Ticket pricing operations
   - name: events
     description: Event configuration operations
+  - name: gallery
+    description: Gallery image operations
 paths:
   /healthz:
     get:
@@ -301,6 +303,81 @@ paths:
               schema:
                 $ref: "#/components/schemas/EventConfig"
 
+  /gallery:
+    get:
+      operationId: listGalleryImages
+      tags: [gallery]
+      summary: List all gallery images (public)
+      responses:
+        "200":
+          description: Gallery images
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GalleryImage"
+    post:
+      operationId: addGalleryImage
+      tags: [gallery]
+      summary: Add a gallery image (admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GalleryImageInput"
+      responses:
+        "201":
+          description: Image added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GalleryImage"
+        "400":
+          description: Invalid data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /gallery/{id}:
+    delete:
+      operationId: deleteGalleryImage
+      tags: [gallery]
+      summary: Delete a gallery image (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Image deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Image not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -480,6 +557,32 @@ components:
           nullable: true
         eventLocation:
           type: string
+
+    GalleryImage:
+      type: object
+      properties:
+        id:
+          type: string
+        imageUrl:
+          type: string
+        order:
+          type: number
+        createdAt:
+          type: string
+      required:
+        - id
+        - imageUrl
+        - createdAt
+
+    GalleryImageInput:
+      type: object
+      properties:
+        imageUrl:
+          type: string
+        order:
+          type: number
+      required:
+        - imageUrl
 
     ErrorResponse:
       type: object

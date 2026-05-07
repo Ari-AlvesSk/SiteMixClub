@@ -16,7 +16,6 @@ export default function Navbar() {
   const navLinks = [
     { name: "Início", href: "#inicio" },
     { name: "Sobre a Casa", href: "#sobre" },
-    { name: "Programação", href: "#programacao" },
     { name: "Fotos", href: "#fotos" },
     { name: "Preços", href: "#precos" },
     { name: "Primeira Vez?", href: "#primeira-vez" },
@@ -33,7 +32,7 @@ export default function Navbar() {
     >
       <div className="container mx-auto px-4 md:px-6 flex items-center justify-between">
         <a href="#inicio" className="text-3xl md:text-4xl font-display text-primary tracking-wider drop-shadow-md" data-testid="link-home-logo">
-          Mix
+          Mix Club
         </a>
 
         {/* Desktop Nav */}

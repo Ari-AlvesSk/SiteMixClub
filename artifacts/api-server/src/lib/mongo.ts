@@ -61,7 +61,16 @@ const eventConfigSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const galleryImageSchema = new mongoose.Schema(
+  {
+    imageUrl: { type: String, required: true },
+    order: { type: Number, default: 0 },
+  },
+  { timestamps: true }
+);
+
 export const Post = mongoose.models.Post || mongoose.model("Post", postSchema);
 export const Admin = mongoose.models.Admin || mongoose.model("Admin", adminSchema);
 export const Ticket = mongoose.models.Ticket || mongoose.model("Ticket", ticketSchema);
 export const EventConfig = mongoose.models.EventConfig || mongoose.model("EventConfig", eventConfigSchema);
+export const GalleryImage = mongoose.models.GalleryImage || mongoose.model("GalleryImage", galleryImageSchema);

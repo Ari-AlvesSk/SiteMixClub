@@ -164,3 +164,31 @@ export const UpdateEventConfigResponse = zod.object({
   eventDate: zod.string().nullish(),
   eventLocation: zod.string(),
 });
+
+/**
+ * @summary List all gallery images (public)
+ */
+export const ListGalleryImagesResponseItem = zod.object({
+  id: zod.string(),
+  imageUrl: zod.string(),
+  order: zod.number().optional(),
+  createdAt: zod.string(),
+});
+export const ListGalleryImagesResponse = zod.array(
+  ListGalleryImagesResponseItem,
+);
+
+/**
+ * @summary Add a gallery image (admin only)
+ */
+export const AddGalleryImageBody = zod.object({
+  imageUrl: zod.string(),
+  order: zod.number().optional(),
+});
+
+/**
+ * @summary Delete a gallery image (admin only)
+ */
+export const DeleteGalleryImageParams = zod.object({
+  id: zod.coerce.string(),
+});

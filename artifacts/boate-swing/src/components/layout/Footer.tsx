@@ -9,7 +9,7 @@ export default function Footer() {
         <div className="flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="text-center md:text-left">
             <a href="#inicio" className="font-display text-4xl text-primary block mb-2" data-testid="link-footer-logo">
-              Mix
+              Mix Club
             </a>
             <p className="text-foreground/40 text-xs uppercase tracking-widest">
               Goiânia, GO — 18+
@@ -18,7 +18,7 @@ export default function Footer() {
 
           <div className="flex flex-col items-center gap-4">
             <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2">
-              {["Início", "Sobre", "Programação", "Fotos", "Preços", "Festas", "Equipe", "Contato"].map((item) => (
+              {["Início", "Sobre", "Fotos", "Preços", "Festas", "Equipe", "Contato"].map((item) => (
                 <a
                   key={item}
                   href={`#${item.toLowerCase().replace(/í/g,"i").replace(/ç/g,"c").replace(/ã/g,"a").replace(/é/g,"e").replace(/ó/g,"o")}`}
