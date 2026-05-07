@@ -1,7 +1,8 @@
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useListPosts } from "@workspace/api-client-react";
-import { MapPin, Calendar } from "lucide-react";
+import { Calendar } from "lucide-react";
 import heroImg from "@/assets/images/hero.png";
 
 function formatEventDate(dateStr: string): string {
@@ -18,6 +19,19 @@ export default function Hero() {
     .filter((p) => p.eventDate && new Date(p.eventDate).getTime() > now)
     .sort((a, b) => new Date(a.eventDate!).getTime() - new Date(b.eventDate!).getTime())[0];
 
+  const [scrollY, setScrollY] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => setScrollY(window.scrollY);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Fade + move up as user scrolls (fully hidden after 300px)
+  const scrollProgress = Math.min(scrollY / 300, 1);
+  const titleOpacity = 1 - scrollProgress;
+  const titleTranslateY = scrollProgress * -60;
+
   return (
     <section id="inicio" className="relative h-[100dvh] flex items-center justify-center overflow-hidden bg-background">
       <div className="absolute inset-0 z-0">
@@ -30,15 +44,24 @@ export default function Hero() {
       </div>
 
       <div className="relative z-10 container mx-auto px-4 text-center">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 1.2, delay: 0.4 }}
+        {/* Title — pushed down from navbar, fades out on scroll */}
+        <div
+          style={{
+            opacity: titleOpacity,
+            transform: `translateY(${titleTranslateY}px)`,
+            transition: "opacity 0.05s linear, transform 0.05s linear",
+            willChange: "opacity, transform",
+          }}
         >
-          <h1 className="text-7xl md:text-9xl lg:text-[10rem] font-display text-primary mb-6 drop-shadow-2xl">
+          <motion.h1
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 1.2, delay: 0.3 }}
+            className="text-7xl md:text-9xl lg:text-[10rem] font-display text-primary mb-6 drop-shadow-2xl pt-16 md:pt-20"
+          >
             Mix Club
-          </h1>
-        </motion.div>
+          </motion.h1>
+        </div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
