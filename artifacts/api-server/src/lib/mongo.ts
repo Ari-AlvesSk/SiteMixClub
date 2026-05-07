@@ -11,7 +11,15 @@ let connected = false;
 
 export async function connectMongo() {
   if (connected) return;
-  await mongoose.connect(MONGODB_URL!);
+  let url = MONGODB_URL!;
+  if (!url.includes("?") && !url.endsWith("/")) {
+    if (!url.match(/\/[^/]+$/)) {
+      url = url + "/mixclub";
+    }
+  } else if (url.includes("?") && !url.split("?")[0].match(/\/[^/]+$/)) {
+    url = url.replace("?", "/mixclub?");
+  }
+  await mongoose.connect(url, { dbName: "mixclub" });
   connected = true;
   logger.info("Connected to MongoDB");
 }

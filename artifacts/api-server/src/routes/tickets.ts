@@ -28,9 +28,13 @@ const DEFAULT_TICKETS = [
 
 async function ensureTicketsExist() {
   await connectMongo();
-  const count = await Ticket.countDocuments();
-  if (count === 0) {
-    await Ticket.insertMany(DEFAULT_TICKETS);
+  try {
+    const count = await Ticket.countDocuments();
+    if (count === 0) {
+      await Ticket.insertMany(DEFAULT_TICKETS);
+    }
+  } catch (err) {
+    // If seed fails (e.g. DB case conflict), silently continue
   }
 }
 
@@ -44,9 +48,17 @@ function formatTicket(t: any) {
 }
 
 router.get("/tickets", async (_req, res): Promise<void> => {
-  await ensureTicketsExist();
-  const tickets = await Ticket.find().sort({ price: 1 });
-  res.json(tickets.map(formatTicket));
+  try {
+    await ensureTicketsExist();
+    const tickets = await Ticket.find().sort({ price: 1 });
+    if (tickets.length === 0) {
+      res.json(DEFAULT_TICKETS.map((t, i) => ({ id: String(i + 1), ...t })));
+      return;
+    }
+    res.json(tickets.map(formatTicket));
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 router.put("/tickets", async (req, res): Promise<void> => {

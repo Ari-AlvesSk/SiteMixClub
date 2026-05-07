@@ -29,9 +29,13 @@ const DEFAULT_CONFIG = {
 
 async function ensureConfigExists() {
   await connectMongo();
-  const config = await EventConfig.findOne({ key: "main" });
-  if (!config) {
-    await EventConfig.create(DEFAULT_CONFIG);
+  try {
+    const config = await EventConfig.findOne({ key: "main" });
+    if (!config) {
+      await EventConfig.create(DEFAULT_CONFIG);
+    }
+  } catch (err) {
+    // If seed fails (e.g. DB case conflict), silently continue
   }
 }
 
@@ -44,9 +48,17 @@ function formatConfig(c: any) {
 }
 
 router.get("/event-config", async (_req, res): Promise<void> => {
-  await ensureConfigExists();
-  const config = await EventConfig.findOne({ key: "main" });
-  res.json(formatConfig(config));
+  try {
+    await ensureConfigExists();
+    const config = await EventConfig.findOne({ key: "main" });
+    if (!config) {
+      res.json({ eventName: "Mix Club", eventDate: null, eventLocation: "Goiânia, GO" });
+      return;
+    }
+    res.json(formatConfig(config));
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 router.put("/event-config", async (req, res): Promise<void> => {
