@@ -1,9 +1,8 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification for Boate Mix
+  description: API specification for Mix Club
 servers:
   - url: /api
     description: Base API path
@@ -14,13 +13,18 @@ tags:
     description: Authentication operations
   - name: posts
     description: Festas posts operations
+  - name: upload
+    description: Image upload operations
+  - name: tickets
+    description: Ticket pricing operations
+  - name: events
+    description: Event configuration operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -135,6 +139,43 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
   /posts/{id}:
+    put:
+      operationId: updatePost
+      tags: [posts]
+      summary: Update a festa post (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePostBody"
+      responses:
+        "200":
+          description: Post updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     delete:
       operationId: deletePost
       tags: [posts]
@@ -146,7 +187,7 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
+            type: string
       responses:
         "204":
           description: Post deleted
@@ -162,6 +203,103 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /upload:
+    post:
+      operationId: uploadImage
+      tags: [upload]
+      summary: Upload an image file (base64)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadImageBody"
+      responses:
+        "200":
+          description: Image uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadResponse"
+        "400":
+          description: Invalid file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tickets:
+    get:
+      operationId: listTickets
+      tags: [tickets]
+      summary: List all ticket tiers (public)
+      responses:
+        "200":
+          description: Ticket tiers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ticket"
+    put:
+      operationId: updateTickets
+      tags: [tickets]
+      summary: Update ticket tiers (admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/TicketInput"
+      responses:
+        "200":
+          description: Tickets updated
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ticket"
+
+  /event-config:
+    get:
+      operationId: getEventConfig
+      tags: [events]
+      summary: Get event configuration (next event date, name)
+      responses:
+        "200":
+          description: Event config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventConfig"
+    put:
+      operationId: updateEventConfig
+      tags: [events]
+      summary: Update event configuration (admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventConfigInput"
+      responses:
+        "200":
+          description: Event config updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventConfig"
 
 components:
   securitySchemes:
@@ -205,7 +343,7 @@ components:
       type: object
       properties:
         id:
-          type: integer
+          type: string
         username:
           type: string
       required:
@@ -216,23 +354,23 @@ components:
       type: object
       properties:
         id:
-          type: integer
+          type: string
         title:
           type: string
         description:
           type: string
         imageUrl:
-          type: ["string", "null"]
+          type: string
+          nullable: true
         eventDate:
-          type: ["string", "null"]
+          type: string
+          nullable: true
         createdAt:
           type: string
       required:
         - id
         - title
         - description
-        - imageUrl
-        - eventDate
         - createdAt
 
     CreatePostBody:
@@ -243,12 +381,105 @@ components:
         description:
           type: string
         imageUrl:
-          type: ["string", "null"]
+          type: string
+          nullable: true
         eventDate:
-          type: ["string", "null"]
+          type: string
+          nullable: true
       required:
         - title
         - description
+
+    UpdatePostBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        imageUrl:
+          type: string
+          nullable: true
+        eventDate:
+          type: string
+          nullable: true
+
+    UploadImageBody:
+      type: object
+      properties:
+        data:
+          type: string
+          description: Base64 encoded image data
+        mimeType:
+          type: string
+          description: Image MIME type (image/jpeg, image/png, etc.)
+      required:
+        - data
+        - mimeType
+
+    UploadResponse:
+      type: object
+      properties:
+        imageUrl:
+          type: string
+      required:
+        - imageUrl
+
+    Ticket:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        price:
+          type: number
+        description:
+          type: string
+      required:
+        - id
+        - name
+        - price
+        - description
+
+    TicketInput:
+      type: object
+      properties:
+        name:
+          type: string
+        price:
+          type: number
+        description:
+          type: string
+      required:
+        - name
+        - price
+        - description
+
+    EventConfig:
+      type: object
+      properties:
+        eventName:
+          type: string
+        eventDate:
+          type: string
+          nullable: true
+        eventLocation:
+          type: string
+      required:
+        - eventName
+        - eventLocation
+
+    EventConfigInput:
+      type: object
+      properties:
+        eventName:
+          type: string
+        eventDate:
+          type: string
+          nullable: true
+        eventLocation:
+          type: string
 
     ErrorResponse:
       type: object

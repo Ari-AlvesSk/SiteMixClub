@@ -1,0 +1,59 @@
+import mongoose from "mongoose";
+import { logger } from "./logger";
+
+const MONGODB_URL = process.env.MONGODB_URL;
+
+if (!MONGODB_URL) {
+  throw new Error("MONGODB_URL must be set. Please configure your MongoDB connection string.");
+}
+
+let connected = false;
+
+export async function connectMongo() {
+  if (connected) return;
+  await mongoose.connect(MONGODB_URL!);
+  connected = true;
+  logger.info("Connected to MongoDB");
+}
+
+const postSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true },
+    description: { type: String, required: true },
+    imageUrl: { type: String, default: null },
+    eventDate: { type: String, default: null },
+  },
+  { timestamps: true }
+);
+
+const adminSchema = new mongoose.Schema(
+  {
+    username: { type: String, required: true, unique: true },
+    passwordHash: { type: String, required: true },
+  },
+  { timestamps: true }
+);
+
+const ticketSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true },
+    price: { type: Number, required: true },
+    description: { type: String, required: true },
+  },
+  { timestamps: true }
+);
+
+const eventConfigSchema = new mongoose.Schema(
+  {
+    key: { type: String, required: true, unique: true },
+    eventName: { type: String, required: true },
+    eventDate: { type: String, default: null },
+    eventLocation: { type: String, required: true },
+  },
+  { timestamps: true }
+);
+
+export const Post = mongoose.models.Post || mongoose.model("Post", postSchema);
+export const Admin = mongoose.models.Admin || mongoose.model("Admin", adminSchema);
+export const Ticket = mongoose.models.Ticket || mongoose.model("Ticket", ticketSchema);
+export const EventConfig = mongoose.models.EventConfig || mongoose.model("EventConfig", eventConfigSchema);
