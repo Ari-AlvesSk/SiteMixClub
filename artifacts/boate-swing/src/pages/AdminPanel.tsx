@@ -1,122 +1,556 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
-import { useLogin, useListPosts, useCreatePost, useDeletePost, getListPostsQueryKey } from "@workspace/api-client-react";
+import {
+  useLogin,
+  useListPosts,
+  useCreatePost,
+  useUpdatePost,
+  useDeletePost,
+  useUploadImage,
+  useListTickets,
+  useUpdateTickets,
+  useGetEventConfig,
+  useUpdateEventConfig,
+  getListPostsQueryKey,
+  getListTicketsQueryKey,
+  getGetEventConfigQueryKey,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Trash2, Plus, LogOut, ImageOff, CalendarDays, Lock } from "lucide-react";
+import {
+  Trash2, Plus, LogOut, ImageOff, CalendarDays, Lock, Edit2, X,
+  Ticket as TicketIcon, Settings, Image as ImageIcon, Save, Check
+} from "lucide-react";
+
+const TOKEN_KEY = "mix_admin_token";
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return "";
-  const d = new Date(dateStr + "T12:00:00");
+  const d = new Date(dateStr);
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
 }
 
+// ─── Modal de criação/edição de post ────────────────────────────────────────
+function PostModal({
+  post,
+  onClose,
+}: {
+  post: { id: string; title: string; description: string; imageUrl?: string | null; eventDate?: string | null } | null;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const createPost = useCreatePost();
+  const updatePost = useUpdatePost();
+  const uploadImage = useUploadImage();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [title, setTitle] = useState(post?.title ?? "");
+  const [description, setDescription] = useState(post?.description ?? "");
+  const [eventDate, setEventDate] = useState(
+    post?.eventDate ? new Date(post.eventDate).toISOString().slice(0, 10) : ""
+  );
+  const [imageUrl, setImageUrl] = useState(post?.imageUrl ?? "");
+  const [imagePreview, setImagePreview] = useState(post?.imageUrl ?? "");
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState(false);
+
+  const isPending = createPost.isPending || updatePost.isPending;
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploading(true);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const base64 = ev.target?.result as string;
+      setImagePreview(base64);
+      uploadImage.mutate(
+        { data: { data: base64, mimeType: file.type } },
+        {
+          onSuccess: (res) => { setImageUrl(res.imageUrl); setIsUploading(false); },
+          onError: () => { setIsUploading(false); setImagePreview(imageUrl); setError("Erro ao enviar imagem."); },
+        }
+      );
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title || !description) { setError("Título e descrição são obrigatórios."); return; }
+    setError("");
+
+    const payload = {
+      title,
+      description,
+      imageUrl: imageUrl || null,
+      eventDate: eventDate ? new Date(eventDate + "T12:00:00").toISOString() : null,
+    };
+
+    const onSuccess = () => {
+      queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() });
+      setSuccess(true);
+      setTimeout(onClose, 800);
+    };
+    const onError = () => setError("Erro ao salvar. Tente novamente.");
+
+    if (post) {
+      updatePost.mutate({ id: post.id, data: payload }, { onSuccess, onError });
+    } else {
+      createPost.mutate({ data: payload }, { onSuccess, onError });
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="bg-card border border-border w-full max-w-xl max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between px-8 pt-8 pb-4 border-b border-border">
+          <h2 className="font-display text-2xl text-foreground">
+            {post ? "Editar Publicação" : "Nova Publicação"}
+          </h2>
+          <button onClick={onClose} className="text-foreground/40 hover:text-primary transition-colors">
+            <X size={20} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="p-8 space-y-5">
+          {/* Image upload */}
+          <div>
+            <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Imagem</label>
+            <div className="flex items-center gap-4">
+              <div
+                className="w-20 h-20 shrink-0 border border-border bg-background flex items-center justify-center overflow-hidden relative cursor-pointer group"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {imagePreview ? (
+                  <>
+                    <img src={imagePreview} alt="preview" className="w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Edit2 size={16} className="text-white" />
+                    </div>
+                  </>
+                ) : (
+                  <ImageIcon size={24} className="text-foreground/20" />
+                )}
+                {isUploading && (
+                  <div className="absolute inset-0 bg-black/70 flex items-center justify-center">
+                    <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                  </div>
+                )}
+              </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading}
+                  className="text-xs uppercase tracking-widest border border-border hover:border-primary text-foreground/60 hover:text-primary px-4 py-2 transition-colors"
+                >
+                  {isUploading ? "Enviando..." : "Selecionar arquivo"}
+                </button>
+                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+                <p className="text-foreground/30 text-xs mt-1">JPG, PNG, WEBP</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Title */}
+          <div>
+            <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Título *</label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ex: Noite Neon"
+              className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/25 text-sm transition-colors"
+            />
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Descrição *</label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Descreva o evento..."
+              rows={4}
+              className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/25 text-sm transition-colors resize-none"
+            />
+          </div>
+
+          {/* Date */}
+          <div>
+            <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Data do Evento</label>
+            <input
+              type="date"
+              value={eventDate}
+              onChange={(e) => setEventDate(e.target.value)}
+              className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground text-sm transition-colors"
+            />
+          </div>
+
+          {error && <p className="text-destructive text-sm">{error}</p>}
+          {success && <p className="text-primary text-sm flex items-center gap-2"><Check size={14} /> Salvo com sucesso!</p>}
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 border border-border text-foreground/50 hover:text-foreground hover:border-foreground/30 text-xs uppercase tracking-widest py-3 transition-colors"
+            >
+              Cancelar
+            </button>
+            <Button
+              type="submit"
+              disabled={isPending || isUploading}
+              className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground rounded-none uppercase tracking-widest text-xs font-bold py-3"
+            >
+              {isPending ? "Salvando..." : "Salvar"}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Tab: Posts ──────────────────────────────────────────────────────────────
+function PostsTab() {
+  const queryClient = useQueryClient();
+  const posts = useListPosts();
+  const deletePost = useDeletePost();
+  const [modalPost, setModalPost] = useState<
+    { id: string; title: string; description: string; imageUrl?: string | null; eventDate?: string | null } | null | "new"
+  >(null);
+
+  function handleDelete(id: string) {
+    if (!confirm("Tem certeza que deseja remover esta publicação?")) return;
+    deletePost.mutate({ id }, {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() }),
+    });
+  }
+
+  return (
+    <>
+      {modalPost !== null && (
+        <PostModal
+          post={modalPost === "new" ? null : modalPost}
+          onClose={() => setModalPost(null)}
+        />
+      )}
+
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="font-display text-3xl text-foreground">Publicações</h2>
+        <Button
+          onClick={() => setModalPost("new")}
+          className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-none uppercase tracking-widest text-xs font-bold flex items-center gap-2"
+        >
+          <Plus size={14} />
+          Nova Publicação
+        </Button>
+      </div>
+
+      {posts.isLoading && (
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="bg-card border border-border p-6 flex gap-4">
+              <Skeleton className="w-24 h-24 shrink-0" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-5 w-1/2" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!posts.isLoading && (!posts.data || posts.data.length === 0) && (
+        <div className="bg-card border border-border p-12 text-center">
+          <p className="text-foreground/30 text-sm uppercase tracking-widest">Nenhuma publicação ainda</p>
+        </div>
+      )}
+
+      {!posts.isLoading && posts.data && posts.data.length > 0 && (
+        <div className="space-y-4">
+          {posts.data.map((post) => (
+            <div
+              key={post.id}
+              className="bg-card border border-border p-6 flex flex-col sm:flex-row gap-5 group hover:border-primary/30 transition-colors"
+            >
+              {post.imageUrl ? (
+                <div className="w-full sm:w-28 h-28 shrink-0 overflow-hidden">
+                  <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                <div className="w-full sm:w-28 h-28 shrink-0 bg-muted border border-border flex items-center justify-center">
+                  <ImageOff className="text-primary/20" size={24} />
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <h3 className="font-display text-xl text-foreground mb-1">{post.title}</h3>
+                {post.eventDate && (
+                  <p className="text-primary text-xs uppercase tracking-widest mb-2 flex items-center gap-1">
+                    <CalendarDays size={10} />
+                    {formatDate(post.eventDate)}
+                  </p>
+                )}
+                <p className="text-foreground/55 text-sm leading-relaxed line-clamp-2">{post.description}</p>
+                <p className="text-foreground/25 text-xs mt-2">
+                  Publicado em {new Date(post.createdAt).toLocaleDateString("pt-BR")}
+                </p>
+              </div>
+              <div className="shrink-0 flex sm:flex-col items-start gap-2">
+                <Button
+                  onClick={() => setModalPost(post)}
+                  className="bg-transparent border border-primary/30 hover:border-primary hover:bg-primary/5 text-primary rounded-none text-xs uppercase tracking-widest px-4 py-2 flex items-center gap-2"
+                >
+                  <Edit2 size={14} />
+                  Editar
+                </Button>
+                <Button
+                  onClick={() => handleDelete(post.id)}
+                  disabled={deletePost.isPending}
+                  className="bg-transparent border border-destructive/30 hover:border-destructive hover:bg-destructive/10 text-destructive rounded-none text-xs uppercase tracking-widest px-4 py-2 flex items-center gap-2"
+                >
+                  <Trash2 size={14} />
+                  Remover
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+// ─── Tab: Ingressos ──────────────────────────────────────────────────────────
+function TicketsTab() {
+  const queryClient = useQueryClient();
+  const { data: tickets, isLoading } = useListTickets();
+  const updateTickets = useUpdateTickets();
+  const [form, setForm] = useState<Array<{ name: string; price: number; description: string }>>([]);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (tickets && form.length === 0) {
+      setForm(tickets.map((t) => ({ name: t.name, price: t.price, description: t.description })));
+    }
+  }, [tickets]);
+
+  function handleChange(i: number, field: "name" | "price" | "description", value: string) {
+    const next = [...form];
+    next[i] = { ...next[i], [field]: field === "price" ? parseFloat(value) || 0 : value };
+    setForm(next);
+  }
+
+  function handleSave() {
+    updateTickets.mutate({ data: form }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListTicketsQueryKey() });
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2000);
+      },
+    });
+  }
+
+  if (isLoading) return <div className="text-foreground/40 text-sm uppercase tracking-widest animate-pulse text-center py-20">Carregando...</div>;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="font-display text-3xl text-foreground">Ingressos</h2>
+        {saved && <span className="text-primary text-xs uppercase tracking-widest flex items-center gap-1"><Check size={12} /> Salvo!</span>}
+      </div>
+
+      <div className="space-y-6">
+        {form.map((ticket, i) => (
+          <div key={i} className="bg-card border border-border p-8">
+            <p className="text-primary text-xs uppercase tracking-widest mb-5 flex items-center gap-2">
+              <TicketIcon size={12} />
+              Lote {i + 1}
+            </p>
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Nome</label>
+                <input
+                  type="text"
+                  value={ticket.name}
+                  onChange={(e) => handleChange(i, "name", e.target.value)}
+                  className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground text-sm transition-colors"
+                />
+              </div>
+              <div>
+                <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Preço (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={ticket.price}
+                  onChange={(e) => handleChange(i, "price", e.target.value)}
+                  className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground text-sm transition-colors"
+                />
+              </div>
+              <div>
+                <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Descrição</label>
+                <input
+                  type="text"
+                  value={ticket.description}
+                  onChange={(e) => handleChange(i, "description", e.target.value)}
+                  className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground text-sm transition-colors"
+                />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-6">
+        <Button
+          onClick={handleSave}
+          disabled={updateTickets.isPending}
+          className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-none uppercase tracking-widest text-xs font-bold px-8 py-4 flex items-center gap-2"
+        >
+          <Save size={14} />
+          {updateTickets.isPending ? "Salvando..." : "Salvar Ingressos"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Tab: Evento ─────────────────────────────────────────────────────────────
+function EventTab() {
+  const queryClient = useQueryClient();
+  const { data: config, isLoading } = useGetEventConfig();
+  const updateConfig = useUpdateEventConfig();
+  const [eventName, setEventName] = useState("");
+  const [eventDate, setEventDate] = useState("");
+  const [eventLocation, setEventLocation] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (config) {
+      setEventName(config.eventName ?? "");
+      setEventDate(config.eventDate ? new Date(config.eventDate).toISOString().slice(0, 16) : "");
+      setEventLocation(config.eventLocation ?? "");
+    }
+  }, [config]);
+
+  function handleSave() {
+    updateConfig.mutate(
+      { data: { eventName, eventLocation, eventDate: eventDate ? new Date(eventDate).toISOString() : null } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetEventConfigQueryKey() });
+          setSaved(true);
+          setTimeout(() => setSaved(false), 2000);
+        },
+      }
+    );
+  }
+
+  if (isLoading) return <div className="text-foreground/40 text-sm uppercase tracking-widest animate-pulse text-center py-20">Carregando...</div>;
+
+  return (
+    <div className="max-w-2xl">
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="font-display text-3xl text-foreground">Configuração do Evento</h2>
+        {saved && <span className="text-primary text-xs uppercase tracking-widest flex items-center gap-1"><Check size={12} /> Salvo!</span>}
+      </div>
+      <p className="text-foreground/40 text-sm mb-8">Esses dados alimentam o contador regressivo na página inicial.</p>
+
+      <div className="bg-card border border-border p-8 space-y-5">
+        <div>
+          <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Nome do Evento</label>
+          <input
+            type="text"
+            value={eventName}
+            onChange={(e) => setEventName(e.target.value)}
+            placeholder="Ex: Grande Mix — Edição Especial"
+            className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/25 text-sm transition-colors"
+          />
+        </div>
+        <div>
+          <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Data e Hora do Evento</label>
+          <input
+            type="datetime-local"
+            value={eventDate}
+            onChange={(e) => setEventDate(e.target.value)}
+            className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground text-sm transition-colors"
+          />
+        </div>
+        <div>
+          <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Local</label>
+          <input
+            type="text"
+            value={eventLocation}
+            onChange={(e) => setEventLocation(e.target.value)}
+            placeholder="Ex: Mix Club — Goiânia, GO"
+            className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/25 text-sm transition-colors"
+          />
+        </div>
+
+        <Button
+          onClick={handleSave}
+          disabled={updateConfig.isPending}
+          className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-none uppercase tracking-widest text-xs font-bold px-8 py-4 flex items-center gap-2"
+        >
+          <Save size={14} />
+          {updateConfig.isPending ? "Salvando..." : "Salvar Configurações"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main: AdminPanel ────────────────────────────────────────────────────────
+type Tab = "posts" | "tickets" | "event";
+
 export default function AdminPanel() {
   const [, setLocation] = useLocation();
-  const queryClient = useQueryClient();
-
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem("adminToken"));
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [adminName, setAdminName] = useState<string | null>(() => localStorage.getItem("adminName"));
-
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
-
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  const [eventDate, setEventDate] = useState("");
-  const [createError, setCreateError] = useState("");
-  const [createSuccess, setCreateSuccess] = useState(false);
+  const [activeTab, setActiveTab] = useState<Tab>("posts");
 
   const loginMutation = useLogin({
     mutation: {
       onSuccess: (data) => {
-        localStorage.setItem("adminToken", data.token);
+        localStorage.setItem(TOKEN_KEY, data.token);
         localStorage.setItem("adminName", data.user.username);
         setToken(data.token);
         setAdminName(data.user.username);
         setLoginError("");
       },
-      onError: () => {
-        setLoginError("Credenciais inválidas. Tente novamente.");
-      }
-    }
-  });
-
-  const posts = useListPosts();
-
-  const createPost = useCreatePost({
-    mutation: {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() });
-        setTitle("");
-        setDescription("");
-        setImageUrl("");
-        setEventDate("");
-        setCreateError("");
-        setCreateSuccess(true);
-        setTimeout(() => setCreateSuccess(false), 3000);
-      },
-      onError: () => {
-        setCreateError("Erro ao criar publicação. Verifique os campos e tente novamente.");
-      }
-    }
-  });
-
-  const deletePost = useDeletePost({
-    mutation: {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() });
-      }
-    }
+      onError: () => setLoginError("Credenciais inválidas. Tente novamente."),
+    },
   });
 
   function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (!username || !password) {
-      setLoginError("Preencha usuário e senha.");
-      return;
-    }
+    if (!username || !password) { setLoginError("Preencha usuário e senha."); return; }
     loginMutation.mutate({ data: { username, password } });
   }
 
   function handleLogout() {
-    localStorage.removeItem("adminToken");
+    localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem("adminName");
     setToken(null);
     setAdminName(null);
   }
 
-  function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    if (!title || !description) {
-      setCreateError("Título e descrição são obrigatórios.");
-      return;
-    }
-    createPost.mutate({
-      data: {
-        title,
-        description,
-        imageUrl: imageUrl || null,
-        eventDate: eventDate || null,
-      }
-    });
-  }
-
-  function handleDelete(id: number) {
-    if (!confirm("Tem certeza que deseja remover esta publicação?")) return;
-    deletePost.mutate({ id });
-  }
-
-  // Login Screen
+  // ── Login Screen ──
   if (!token) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
         <div className="w-full max-w-md">
           <div className="text-center mb-10">
-            <a href="/" className="font-display text-5xl text-primary block mb-2" data-testid="link-admin-logo">Mix</a>
+            <a href="/" className="font-display text-5xl text-primary block mb-2">Mix</a>
             <div className="flex items-center justify-center gap-2 text-foreground/40 text-xs uppercase tracking-widest">
               <Lock size={12} />
               Acesso Restrito — Equipe
@@ -127,7 +561,7 @@ export default function AdminPanel() {
             <h2 className="font-display text-3xl text-foreground mb-2">Login da Equipe</h2>
             <p className="text-foreground/40 text-sm mb-8">Entre com suas credenciais de administrador.</p>
 
-            <form onSubmit={handleLogin} className="space-y-4" data-testid="form-admin-login">
+            <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Usuário</label>
                 <input
@@ -135,7 +569,6 @@ export default function AdminPanel() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="admin"
-                  data-testid="input-admin-username"
                   className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/25 text-sm transition-colors"
                 />
               </div>
@@ -146,18 +579,14 @@ export default function AdminPanel() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  data-testid="input-admin-password"
                   className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/25 text-sm transition-colors"
                 />
               </div>
 
-              {loginError && (
-                <p className="text-destructive text-sm" data-testid="text-login-error">{loginError}</p>
-              )}
+              {loginError && <p className="text-destructive text-sm">{loginError}</p>}
 
               <Button
                 type="submit"
-                data-testid="button-admin-login-submit"
                 disabled={loginMutation.isPending}
                 className="w-full bg-primary hover:bg-primary/90 text-primary-foreground rounded-none uppercase tracking-widest text-sm font-bold py-5 mt-2"
               >
@@ -169,7 +598,6 @@ export default function AdminPanel() {
               <button
                 onClick={() => setLocation("/")}
                 className="text-foreground/30 hover:text-primary text-xs uppercase tracking-widest transition-colors"
-                data-testid="link-back-home"
               >
                 Voltar ao site
               </button>
@@ -180,22 +608,28 @@ export default function AdminPanel() {
     );
   }
 
-  // Admin Panel
+  // ── Admin Dashboard ──
+  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+    { id: "posts", label: "Publicações", icon: <ImageIcon size={14} /> },
+    { id: "tickets", label: "Ingressos", icon: <TicketIcon size={14} /> },
+    { id: "event", label: "Evento", icon: <Settings size={14} /> },
+  ];
+
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="bg-card border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 z-50">
         <div className="flex items-center gap-4">
-          <a href="/" className="font-display text-3xl text-primary" data-testid="link-admin-panel-logo">Mix</a>
+          <a href="/" className="font-display text-3xl text-primary">Mix</a>
           <span className="text-foreground/30 text-xs uppercase tracking-widest hidden sm:block">Painel Admin</span>
         </div>
         <div className="flex items-center gap-4">
           {adminName && (
-            <span className="text-foreground/50 text-xs hidden sm:block">Olá, <span className="text-primary">{adminName}</span></span>
+            <span className="text-foreground/50 text-xs hidden sm:block">
+              Olá, <span className="text-primary">{adminName}</span>
+            </span>
           )}
           <Button
             onClick={handleLogout}
-            data-testid="button-admin-logout"
             className="bg-transparent border border-border hover:border-primary/50 text-foreground/50 hover:text-primary rounded-none text-xs uppercase tracking-widest px-4 py-2 flex items-center gap-2"
           >
             <LogOut size={14} />
@@ -204,162 +638,29 @@ export default function AdminPanel() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 md:px-6 py-12 space-y-12">
+      <div className="border-b border-border">
+        <div className="max-w-5xl mx-auto px-4 md:px-6 flex gap-0">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2 px-6 py-4 text-xs uppercase tracking-widest font-medium border-b-2 transition-colors ${
+                activeTab === tab.id
+                  ? "border-primary text-primary"
+                  : "border-transparent text-foreground/40 hover:text-foreground/70"
+              }`}
+            >
+              {tab.icon}
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-        {/* Create Post Form */}
-        <section>
-          <div className="flex items-center gap-3 mb-6">
-            <Plus size={18} className="text-primary" />
-            <h2 className="font-display text-3xl text-foreground">Nova Publicação</h2>
-          </div>
-
-          <div className="bg-card border border-border p-8">
-            <form onSubmit={handleCreate} className="space-y-5" data-testid="form-create-post">
-              <div>
-                <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Titulo *</label>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ex: Noite Neon"
-                  data-testid="input-post-title"
-                  className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/25 text-sm transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Descrição *</label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Descreva o evento..."
-                  rows={4}
-                  data-testid="textarea-post-description"
-                  className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/25 text-sm transition-colors resize-none"
-                />
-              </div>
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">URL da Imagem</label>
-                  <input
-                    type="url"
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    placeholder="https://..."
-                    data-testid="input-post-image-url"
-                    className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/25 text-sm transition-colors"
-                  />
-                </div>
-                <div>
-                  <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Data do Evento</label>
-                  <input
-                    type="date"
-                    value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
-                    data-testid="input-post-event-date"
-                    className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/25 text-sm transition-colors"
-                  />
-                </div>
-              </div>
-
-              {createError && (
-                <p className="text-destructive text-sm" data-testid="text-create-error">{createError}</p>
-              )}
-              {createSuccess && (
-                <p className="text-primary text-sm" data-testid="text-create-success">Publicação criada com sucesso!</p>
-              )}
-
-              <Button
-                type="submit"
-                data-testid="button-create-post-submit"
-                disabled={createPost.isPending}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-none uppercase tracking-widest text-sm font-bold px-8 py-4"
-              >
-                {createPost.isPending ? "Publicando..." : "Publicar"}
-              </Button>
-            </form>
-          </div>
-        </section>
-
-        {/* Posts List */}
-        <section>
-          <div className="flex items-center gap-3 mb-6">
-            <h2 className="font-display text-3xl text-foreground">Publicações de Festas</h2>
-            {posts.data && (
-              <span className="border border-primary/30 text-primary text-xs px-2 py-0.5 uppercase tracking-widest">
-                {posts.data.length}
-              </span>
-            )}
-          </div>
-
-          {posts.isLoading && (
-            <div className="space-y-4">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-card border border-border p-6 flex gap-4">
-                  <Skeleton className="w-24 h-24 shrink-0" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-5 w-1/2" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-3/4" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!posts.isLoading && (!posts.data || posts.data.length === 0) && (
-            <div className="bg-card border border-border p-12 text-center">
-              <p className="text-foreground/30 text-sm uppercase tracking-widest">Nenhuma publicação ainda</p>
-            </div>
-          )}
-
-          {!posts.isLoading && posts.data && posts.data.length > 0 && (
-            <div className="space-y-4">
-              {posts.data.map((post) => (
-                <div
-                  key={post.id}
-                  data-testid={`card-admin-post-${post.id}`}
-                  className="bg-card border border-border p-6 flex flex-col sm:flex-row gap-5 group hover:border-primary/30 transition-colors"
-                >
-                  {post.imageUrl ? (
-                    <div className="w-full sm:w-28 h-28 shrink-0 overflow-hidden">
-                      <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover" />
-                    </div>
-                  ) : (
-                    <div className="w-full sm:w-28 h-28 shrink-0 bg-muted border border-border flex items-center justify-center">
-                      <ImageOff className="text-primary/20" size={24} />
-                    </div>
-                  )}
-
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-display text-xl text-foreground mb-1">{post.title}</h3>
-                    {post.eventDate && (
-                      <p className="text-primary text-xs uppercase tracking-widest mb-2 flex items-center gap-1">
-                        <CalendarDays size={10} />
-                        {formatDate(post.eventDate)}
-                      </p>
-                    )}
-                    <p className="text-foreground/55 text-sm leading-relaxed line-clamp-2">{post.description}</p>
-                    <p className="text-foreground/25 text-xs mt-2">
-                      Publicado em {new Date(post.createdAt).toLocaleDateString("pt-BR")}
-                    </p>
-                  </div>
-
-                  <div className="shrink-0 flex sm:items-start">
-                    <Button
-                      onClick={() => handleDelete(post.id)}
-                      data-testid={`button-delete-post-${post.id}`}
-                      disabled={deletePost.isPending}
-                      className="bg-transparent border border-destructive/30 hover:border-destructive hover:bg-destructive/10 text-destructive rounded-none text-xs uppercase tracking-widest px-4 py-2 flex items-center gap-2"
-                    >
-                      <Trash2 size={14} />
-                      Remover
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+      <main className="max-w-5xl mx-auto px-4 md:px-6 py-10">
+        {activeTab === "posts" && <PostsTab />}
+        {activeTab === "tickets" && <TicketsTab />}
+        {activeTab === "event" && <EventTab />}
       </main>
     </div>
   );
