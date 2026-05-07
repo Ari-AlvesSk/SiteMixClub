@@ -1,45 +1,67 @@
-# [Project name]
+# Boate Mix
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Site completo para a boate de swing "Mix" em São Paulo, com painel de administração para gerenciar publicações de eventos.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- `pnpm --filter @workspace/api-server run dev` — API server (porta 8080)
+- `pnpm --filter @workspace/boate-swing run dev` — Frontend React/Vite
+- `pnpm run typecheck` — typecheck completo em todos os pacotes
+- `pnpm run build` — typecheck + build de todos os pacotes
+- `pnpm --filter @workspace/api-spec run codegen` — regera hooks e schemas Zod do spec OpenAPI
+- `pnpm --filter @workspace/db run push` — aplica mudanças de schema no DB (dev only)
+- Required env: `DATABASE_URL` — Postgres connection string, `SESSION_SECRET`
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
+- Frontend: React + Vite, wouter (routing), Tailwind CSS v4, shadcn/ui, framer-motion
 - API: Express 5
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
+- API codegen: Orval (a partir do spec OpenAPI)
 - Build: esbuild (CJS bundle)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/db/src/schema/` — schema do banco (admins, posts)
+- `lib/api-spec/openapi.yaml` — contrato OpenAPI (source of truth para a API)
+- `lib/api-client-react/src/generated/` — hooks React Query gerados (não editar)
+- `lib/api-client-react/src/custom-fetch.ts` — fetch customizado com token do localStorage
+- `artifacts/api-server/src/routes/` — rotas Express (auth.ts, posts.ts)
+- `artifacts/boate-swing/src/components/sections/` — seções do site
+- `artifacts/boate-swing/src/pages/AdminPanel.tsx` — painel admin
+- `artifacts/boate-swing/src/index.css` — tema dark, fontes Google
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Auth simples: token base64 (24h), senha SHA256, localStorage. Sem JWT library.
+- Posts são públicos para leitura (`GET /api/posts`); criação/deleção exige token admin.
+- custom-fetch.ts lê `adminToken` do localStorage e injeta `Authorization: Bearer` automaticamente em todas as mutations.
+- Codegen: orval gera hooks e schemas Zod a partir do `openapi.yaml`. Após codegen, um script pós-processamento cria o `index.ts` do `api-zod`.
+- Tema sempre dark — sem suporte a light mode. Fontes: Kaushan Script (headings) + Open Sans (corpo).
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Site público: Hero, Sobre a Casa, Programação semanal, Galeria de fotos, Tabela de preços, FAQ (Primeira Vez?), Festas (eventos do banco), Equipe, Contato com formulário e WhatsApp.
+- Painel admin em `/admin`: login com credenciais, listagem de posts com opção de remover, formulário para publicar novos eventos (título, descrição, URL de imagem, data do evento).
+- Credenciais padrão: `admin` / `mix2024`
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Tema sempre dark, sem light mode
+- Cores: fundo #1C1C1C escuro, dourado #CBA54E como primário
+- Fontes: Kaushan Script (display/headings), Open Sans (corpo)
+- Botões sem border-radius (cantos retos)
+- Sem emojis no UI
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Sempre ler um arquivo antes de sobrescrevê-lo com `write`
+- Não rodar `pnpm dev` na raiz — usar workflows individuais
+- Após codegen, verificar se `lib/api-zod/src/index.ts` foi gerado corretamente
+- O `custom-fetch.ts` já injeta o token; não criar wrappers duplicados
 
 ## Pointers
 
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- Ver skill `pnpm-workspace` para estrutura do workspace e detalhes dos pacotes

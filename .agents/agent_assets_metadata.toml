@@ -1,0 +1,56 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "su1UrZ5IUhqbgggu4hEbt"
+uri = "file://artifacts/boate-swing/src/assets/images/hero.png"
+type = "image"
+title = "Hero nightclub lounge"
+
+[[generated]]
+id = "EfmlKrLS5nhm_shz4IM4l"
+uri = "file://artifacts/boate-swing/src/assets/images/gallery-1.png"
+type = "image"
+title = "Lounge bar area"
+
+[[generated]]
+id = "tTrYQFSwdl4ZZRhJTRuEw"
+uri = "file://artifacts/boate-swing/src/assets/images/gallery-2.png"
+type = "image"
+title = "Moody dance floor"
+
+[[generated]]
+id = "8DeoN8sSGVYpHaEeyyOM3"
+uri = "file://artifacts/boate-swing/src/assets/images/gallery-3.png"
+type = "image"
+title = "VIP booth seating"
+
+[[generated]]
+id = "M6zVI99Voc5LjOkrPUo2j"
+uri = "file://artifacts/boate-swing/src/assets/images/gallery-4.png"
+type = "image"
+title = "Luxury cocktails"
+
+[[generated]]
+id = "IFLqP_wV2fD65WrejRlby"
+uri = "file://artifacts/boate-swing/src/assets/images/gallery-5.png"
+type = "image"
+title = "Elegant hallway"
+
+[[generated]]
+id = "saGHINmAqOJHj2ZrJcQ_U"
+uri = "file://artifacts/boate-swing/src/assets/images/gallery-6.png"
+type = "image"
+title = "Sensual abstract drapes"
+
+[[generated]]
+id = "NHISCaFKka1x5gloDam_u"
+uri = "file://artifacts/boate-swing/src/assets/images/gallery-7.png"
+type = "image"
+title = "Upscale lounge corner"
+
+[[generated]]
+id = "s2ZZQj12oGgTX_B1TbNSy"
+uri = "file://artifacts/boate-swing/src/assets/images/gallery-8.png"
+type = "image"
+title = "Discreet club entrance"
