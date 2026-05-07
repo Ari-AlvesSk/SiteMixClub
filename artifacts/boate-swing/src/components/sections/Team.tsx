@@ -30,7 +30,7 @@ export default function Team() {
             className="text-center mb-12"
           >
             <p className="text-foreground/70 text-base leading-relaxed mb-4">
-              Somos uma equipe dedicada e apaixonada por proporcionar a melhor experiência do entretenimento adulto em São Paulo. 
+              Somos uma equipe dedicada e apaixonada por proporcionar a melhor experiência do entretenimento adulto em Aparecida de Goiânia. 
               Com anos de experiência no setor, cada membro da equipe Mix foi cuidadosamente selecionado para garantir 
               que cada noite seja inesquecível.
             </p>

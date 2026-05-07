@@ -34,8 +34,8 @@ export default function Contact() {
                 <div className="flex items-start gap-4">
                   <MapPin size={18} className="text-primary mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-foreground/80 text-sm">Rua Augusta, 1234 — Consolação</p>
-                    <p className="text-foreground/50 text-xs mt-0.5">São Paulo, SP — CEP 01305-100</p>
+                    <p className="text-foreground/80 text-sm">R. Goiás, Qd 32 - lote 15 - Nossa Sra. de Lourdes</p>
+                    <p className="text-foreground/50 text-xs mt-0.5">Aparecida de Goiânia - GO — CEP 74922-340</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">

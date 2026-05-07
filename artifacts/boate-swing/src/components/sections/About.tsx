@@ -15,7 +15,7 @@ export default function About() {
             <div className="w-24 h-1 bg-primary mx-auto mb-12 opacity-50" />
             
             <p className="text-lg md:text-xl text-foreground/80 mb-8 leading-relaxed font-light">
-              A <strong className="text-primary font-display text-2xl px-1">Mix</strong> é o seu refúgio exclusivo no coração de São Paulo. Projetada para proporcionar experiências inesquecíveis, nossa boate oferece um ambiente luxuoso, intimista e absolutamente seguro para casais e solteiros que desejam explorar suas fantasias com total liberdade.
+              A <strong className="text-primary font-display text-2xl px-1">Mix Club</strong> é o seu refúgio exclusivo em Aparecida de Goiânia. Projetada para proporcionar experiências inesquecíveis, nossa boate oferece um ambiente luxuoso, intimista e absolutamente seguro para casais e solteiros que desejam explorar suas fantasias com total liberdade.
             </p>
             <p className="text-lg md:text-xl text-foreground/80 mb-12 leading-relaxed font-light">
               Com uma decoração opulenta, iluminação dramática e um serviço de bar premium, garantimos a discrição e o respeito que você merece. Nossa equipe é rigorosamente treinada para manter a excelência em cada detalhe.
@@ -28,7 +28,7 @@ export default function About() {
               <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-primary translate-x-1 translate-y-1" />
               
               <h3 className="text-xl font-display text-primary mb-4">Informações</h3>
-              <p className="text-foreground mb-2">Av. das Fantasias, 1234 - Moema, São Paulo - SP</p>
+              <p className="text-foreground mb-2">R. Goiás, Qd 32 - lote 15 - Nossa Sra. de Lourdes, Aparecida de Goiânia - GO</p>
               <p className="text-foreground/70">Funcionamento: Quarta a Sábado, das 20h às 05h</p>
             </div>
           </motion.div>

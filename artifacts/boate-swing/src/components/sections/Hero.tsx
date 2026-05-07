@@ -56,7 +56,7 @@ export default function Hero() {
           transition={{ duration: 1, delay: 0.6 }}
         >
           <p className="text-lg md:text-2xl text-foreground/80 max-w-2xl mx-auto mb-10 font-light">
-            A melhor boate de swing e balada liberal de São Paulo.<br />
+            A melhor boate de swing e balada liberal de Aparecida de Goiânia.<br />
             Explore suas fantasias em um ambiente premium.
           </p>
 
