@@ -29,7 +29,7 @@ export default function About() {
               
               <h3 className="text-xl font-display text-primary mb-4">Informações</h3>
               <p className="text-foreground mb-2">R. Goiás, Qd 32 - lote 15 - Nossa Sra. de Lourdes, Aparecida de Goiânia - GO</p>
-              <p className="text-foreground/70">Funcionamento: Quarta a Sábado, das 20h às 05h</p>
+              <p className="text-foreground/70">Funcionamento: Sexta a Sábado, das 22h às 04h</p>
             </div>
           </motion.div>
         </div>
