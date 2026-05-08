@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
-import { Ticket, connectMongo } from "../lib/mongo";
+import { db, ticketsTable } from "@workspace/db";
+import { asc } from "drizzle-orm";
 import { UpdateTicketsBody } from "@workspace/api-zod";
 import { verifyToken } from "./auth";
 
@@ -21,28 +22,27 @@ function requireAdmin(req: any, res: any): { id: string; username: string } | nu
 }
 
 const DEFAULT_TICKETS = [
-  { name: "Pista", price: 30, description: "Acesso à pista de dança" },
-  { name: "VIP", price: 60, description: "Área VIP com serviço especial" },
-  { name: "Camarote", price: 120, description: "Camarote exclusivo com open bar" },
+  { name: "Pista", price: "30", description: "Acesso à pista de dança" },
+  { name: "VIP", price: "60", description: "Área VIP com serviço especial" },
+  { name: "Camarote", price: "120", description: "Camarote exclusivo com open bar" },
 ];
 
 async function ensureTicketsExist() {
-  await connectMongo();
   try {
-    const count = await Ticket.countDocuments();
-    if (count === 0) {
-      await Ticket.insertMany(DEFAULT_TICKETS);
+    const existing = await db.select().from(ticketsTable).limit(1);
+    if (existing.length === 0) {
+      await db.insert(ticketsTable).values(DEFAULT_TICKETS);
     }
-  } catch (err) {
-    // If seed fails (e.g. DB case conflict), silently continue
+  } catch {
+    // silently continue if seed fails
   }
 }
 
 function formatTicket(t: any) {
   return {
-    id: t._id.toString(),
+    id: String(t.id),
     name: t.name,
-    price: t.price,
+    price: Number(t.price),
     description: t.description,
   };
 }
@@ -50,11 +50,7 @@ function formatTicket(t: any) {
 router.get("/tickets", async (_req, res): Promise<void> => {
   try {
     await ensureTicketsExist();
-    const tickets = await Ticket.find().sort({ price: 1 });
-    if (tickets.length === 0) {
-      res.json(DEFAULT_TICKETS.map((t, i) => ({ id: String(i + 1), ...t })));
-      return;
-    }
+    const tickets = await db.select().from(ticketsTable).orderBy(asc(ticketsTable.price));
     res.json(tickets.map(formatTicket));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -65,16 +61,17 @@ router.put("/tickets", async (req, res): Promise<void> => {
   const admin = requireAdmin(req, res);
   if (!admin) return;
 
-  await connectMongo();
-
   const parsed = UpdateTicketsBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
-  await Ticket.deleteMany({});
-  const created = await Ticket.insertMany(parsed.data);
+  await db.delete(ticketsTable);
+  const created = await db.insert(ticketsTable).values(
+    parsed.data.map((t) => ({ name: t.name, price: String(t.price), description: t.description }))
+  ).returning();
+
   res.json(created.map(formatTicket));
 });
 

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
-import { GalleryImage, connectMongo } from "../lib/mongo";
+import { db, galleryImagesTable } from "@workspace/db";
+import { eq, asc, desc } from "drizzle-orm";
 import { verifyToken } from "./auth";
 
 const router: IRouter = Router();
@@ -21,7 +22,7 @@ function requireAdmin(req: any, res: any): { id: string; username: string } | nu
 
 function formatImage(img: any) {
   return {
-    id: img._id.toString(),
+    id: String(img.id),
     imageUrl: img.imageUrl,
     order: img.order ?? 0,
     createdAt: img.createdAt instanceof Date ? img.createdAt.toISOString() : img.createdAt,
@@ -29,8 +30,8 @@ function formatImage(img: any) {
 }
 
 router.get("/gallery", async (_req, res): Promise<void> => {
-  await connectMongo();
-  const images = await GalleryImage.find().sort({ order: 1, createdAt: -1 });
+  const images = await db.select().from(galleryImagesTable)
+    .orderBy(asc(galleryImagesTable.order), desc(galleryImagesTable.createdAt));
   res.json(images.map(formatImage));
 });
 
@@ -38,18 +39,16 @@ router.post("/gallery", async (req, res): Promise<void> => {
   const admin = requireAdmin(req, res);
   if (!admin) return;
 
-  await connectMongo();
-
   const { imageUrl, order } = req.body;
   if (!imageUrl) {
     res.status(400).json({ error: "imageUrl é obrigatório" });
     return;
   }
 
-  const image = await GalleryImage.create({
+  const [image] = await db.insert(galleryImagesTable).values({
     imageUrl,
     order: order ?? 0,
-  });
+  }).returning();
 
   res.status(201).json(formatImage(image));
 });
@@ -58,9 +57,10 @@ router.delete("/gallery/:id", async (req, res): Promise<void> => {
   const admin = requireAdmin(req, res);
   if (!admin) return;
 
-  await connectMongo();
+  const [deleted] = await db.delete(galleryImagesTable)
+    .where(eq(galleryImagesTable.id, Number(req.params.id)))
+    .returning();
 
-  const deleted = await GalleryImage.findByIdAndDelete(req.params.id);
   if (!deleted) {
     res.status(404).json({ error: "Imagem não encontrada" });
     return;

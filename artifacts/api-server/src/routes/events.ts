@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
-import { EventConfig, connectMongo } from "../lib/mongo";
+import { db, eventConfigTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { UpdateEventConfigBody } from "@workspace/api-zod";
 import { verifyToken } from "./auth";
 
@@ -28,14 +29,13 @@ const DEFAULT_CONFIG = {
 };
 
 async function ensureConfigExists() {
-  await connectMongo();
   try {
-    const config = await EventConfig.findOne({ key: "main" });
-    if (!config) {
-      await EventConfig.create(DEFAULT_CONFIG);
+    const existing = await db.select().from(eventConfigTable).where(eq(eventConfigTable.key, "main")).limit(1);
+    if (existing.length === 0) {
+      await db.insert(eventConfigTable).values(DEFAULT_CONFIG);
     }
-  } catch (err) {
-    // If seed fails (e.g. DB case conflict), silently continue
+  } catch {
+    // silently continue if seed fails
   }
 }
 
@@ -50,7 +50,7 @@ function formatConfig(c: any) {
 router.get("/event-config", async (_req, res): Promise<void> => {
   try {
     await ensureConfigExists();
-    const config = await EventConfig.findOne({ key: "main" });
+    const [config] = await db.select().from(eventConfigTable).where(eq(eventConfigTable.key, "main")).limit(1);
     if (!config) {
       res.json({ eventName: "Mix Club", eventDate: null, eventLocation: "Goiânia, GO" });
       return;
@@ -65,7 +65,6 @@ router.put("/event-config", async (req, res): Promise<void> => {
   const admin = requireAdmin(req, res);
   if (!admin) return;
 
-  await connectMongo();
   await ensureConfigExists();
 
   const parsed = UpdateEventConfigBody.safeParse(req.body);
@@ -74,15 +73,15 @@ router.put("/event-config", async (req, res): Promise<void> => {
     return;
   }
 
-  const config = await EventConfig.findOneAndUpdate(
-    { key: "main" },
-    {
-      ...(parsed.data.eventName !== undefined && { eventName: parsed.data.eventName }),
-      ...(parsed.data.eventDate !== undefined && { eventDate: parsed.data.eventDate }),
-      ...(parsed.data.eventLocation !== undefined && { eventLocation: parsed.data.eventLocation }),
-    },
-    { new: true }
-  );
+  const updateData: Partial<typeof eventConfigTable.$inferInsert> = {};
+  if (parsed.data.eventName !== undefined) updateData.eventName = parsed.data.eventName;
+  if (parsed.data.eventDate !== undefined) updateData.eventDate = parsed.data.eventDate;
+  if (parsed.data.eventLocation !== undefined) updateData.eventLocation = parsed.data.eventLocation;
+
+  const [config] = await db.update(eventConfigTable)
+    .set(updateData)
+    .where(eq(eventConfigTable.key, "main"))
+    .returning();
 
   res.json(formatConfig(config));
 });
