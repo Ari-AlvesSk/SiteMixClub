@@ -14,8 +14,12 @@ export default function Contact() {
           viewport={{ once: true }}
           className="text-center mb-16"
         >
-          <p className="text-primary uppercase tracking-[0.3em] text-sm font-medium mb-3">Fale Conosco</p>
-          <h2 className="font-display text-5xl md:text-6xl text-foreground mb-4">Contato</h2>
+          <p className="text-primary uppercase tracking-[0.3em] text-sm font-medium mb-3">
+            Fale Conosco
+          </p>
+          <h2 className="font-display text-5xl md:text-6xl text-foreground mb-4">
+            Contato
+          </h2>
           <div className="w-16 h-px bg-primary mx-auto" />
         </motion.div>
 
@@ -29,35 +33,48 @@ export default function Contact() {
             className="space-y-8"
           >
             <div>
-              <h3 className="font-display text-2xl text-primary mb-6">Informações</h3>
+              <h3 className="font-display text-2xl text-primary mb-6">
+                Informações
+              </h3>
               <div className="space-y-5">
                 <div className="flex items-start gap-4">
                   <MapPin size={18} className="text-primary mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-foreground/80 text-sm">R. Goiás, Qd 32 - lote 15 - Nossa Sra. de Lourdes</p>
-                    <p className="text-foreground/50 text-xs mt-0.5">Aparecida de Goiânia - GO — CEP 74922-340</p>
+                    <p className="text-foreground/80 text-sm">
+                      R. Goiás, Qd 32 - lote 15 - Nossa Sra. de Lourdes
+                    </p>
+                    <p className="text-foreground/50 text-xs mt-0.5">
+                      Aparecida de Goiânia - GO — CEP 74922-340
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
                   <Phone size={18} className="text-primary mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-foreground/80 text-sm">(11) 9 8765-4321</p>
-                    <p className="text-foreground/50 text-xs mt-0.5">WhatsApp disponível</p>
+                    <p className="text-foreground/80 text-sm">(62) 9159-7134</p>
+                    <p className="text-foreground/50 text-xs mt-0.5">
+                      WhatsApp disponível
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
                   <Clock size={18} className="text-primary mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-foreground/80 text-sm">Qua — Qui: 21h às 04h</p>
-                    <p className="text-foreground/80 text-sm">Sex — Sáb: 22h às 05h</p>
-                    <p className="text-foreground/50 text-xs mt-0.5">Dom — Ter: Fechado</p>
+                    <p className="text-foreground/80 text-sm">
+                      SEX — SAB: 22h às 04h
+                    </p>
+                    <p className="text-foreground/50 text-xs mt-0.5">
+                      DOM — QUI: Fechado
+                    </p>
                   </div>
                 </div>
               </div>
             </div>
 
             <div>
-              <h3 className="font-display text-xl text-foreground mb-4">Redes Sociais</h3>
+              <h3 className="font-display text-xl text-foreground mb-4">
+                Redes Sociais
+              </h3>
               <div className="flex items-center gap-4">
                 <a
                   href="#"
@@ -87,7 +104,7 @@ export default function Contact() {
             </div>
 
             <a
-              href="https://wa.me/5511987654321"
+              href="https://wa.me/556291597134"
               target="_blank"
               rel="noopener noreferrer"
               data-testid="link-whatsapp"
@@ -106,9 +123,13 @@ export default function Contact() {
             transition={{ duration: 0.6, delay: 0.1 }}
             viewport={{ once: true }}
           >
-            <h3 className="font-display text-2xl text-primary mb-6">Envie uma Mensagem</h3>
+            <h3 className="font-display text-2xl text-primary mb-6">
+              Envie uma Mensagem
+            </h3>
             <form
-              onSubmit={(e) => { e.preventDefault(); }}
+              onSubmit={(e) => {
+                e.preventDefault();
+              }}
               className="space-y-4"
               data-testid="form-contact"
             >
