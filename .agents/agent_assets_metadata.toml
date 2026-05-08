@@ -1,5 +1,4 @@
 uploads = []
-outputs = []
 
 [[generated]]
 id = "su1UrZ5IUhqbgggu4hEbt"
@@ -54,3 +53,9 @@ id = "s2ZZQj12oGgTX_B1TbNSy"
 uri = "file://artifacts/boate-swing/src/assets/images/gallery-8.png"
 type = "image"
 title = "Discreet club entrance"
+
+[[outputs]]
+id = "Tq3VsQ0qsPfLvbZhwwYE4"
+uri = "file://mixclub-kinghost.tar.gz"
+type = "unspecified"
+title = "MixClub - Arquivos para KingHost"
