@@ -74,3 +74,8 @@ externalPort = 3000
 
 [nix]
 channel = "stable-25_05"
+
+[userenv]
+
+[userenv.shared]
+MONGODB_URL = "mongodb://sitemixdb:mix2024@ac-ebpadlc-shard-00-00.8f4ec1q.mongodb.net:27017,ac-ebpadlc-shard-00-01.8f4ec1q.mongodb.net:27017,ac-ebpadlc-shard-00-02.8f4ec1q.mongodb.net:27017/?ssl=true&replicaSet=atlas-g2q7lm-shard-0&authSource=admin&appName=Cluster0"

@@ -1,6 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, postsTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { Post, connectMongo } from "../lib/mongo";
 import { CreatePostBody, UpdatePostBody, UpdatePostParams, DeletePostParams } from "@workspace/api-zod";
 import { verifyToken } from "./auth";
 
@@ -23,7 +22,7 @@ function requireAdmin(req: any, res: any): { id: string; username: string } | nu
 
 function formatPost(p: any) {
   return {
-    id: String(p.id),
+    id: p._id.toString(),
     title: p.title,
     description: p.description,
     imageUrl: p.imageUrl ?? null,
@@ -33,7 +32,8 @@ function formatPost(p: any) {
 }
 
 router.get("/posts", async (_req, res): Promise<void> => {
-  const posts = await db.select().from(postsTable).orderBy(desc(postsTable.createdAt));
+  await connectMongo();
+  const posts = await Post.find().sort({ createdAt: -1 });
   res.json(posts.map(formatPost));
 });
 
@@ -41,26 +41,30 @@ router.post("/posts", async (req, res): Promise<void> => {
   const admin = requireAdmin(req, res);
   if (!admin) return;
 
+  await connectMongo();
+
   const parsed = CreatePostBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
-  const [post] = await db.insert(postsTable).values({
+  const post = await Post.create({
     title: parsed.data.title,
     description: parsed.data.description,
     imageUrl: parsed.data.imageUrl ?? null,
     eventDate: parsed.data.eventDate ?? null,
-  }).returning();
+  });
 
-  req.log.info({ postId: post.id }, "Post created");
+  req.log.info({ postId: post._id }, "Post created");
   res.status(201).json(formatPost(post));
 });
 
 router.put("/posts/:id", async (req, res): Promise<void> => {
   const admin = requireAdmin(req, res);
   if (!admin) return;
+
+  await connectMongo();
 
   const params = UpdatePostParams.safeParse(req.params);
   if (!params.success) {
@@ -74,23 +78,23 @@ router.put("/posts/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const updateData: Partial<typeof postsTable.$inferInsert> = {};
-  if (parsed.data.title !== undefined) updateData.title = parsed.data.title;
-  if (parsed.data.description !== undefined) updateData.description = parsed.data.description;
-  if (parsed.data.imageUrl !== undefined) updateData.imageUrl = parsed.data.imageUrl;
-  if (parsed.data.eventDate !== undefined) updateData.eventDate = parsed.data.eventDate;
-
-  const [post] = await db.update(postsTable)
-    .set(updateData)
-    .where(eq(postsTable.id, Number(params.data.id)))
-    .returning();
+  const post = await Post.findByIdAndUpdate(
+    params.data.id,
+    {
+      ...(parsed.data.title !== undefined && { title: parsed.data.title }),
+      ...(parsed.data.description !== undefined && { description: parsed.data.description }),
+      ...(parsed.data.imageUrl !== undefined && { imageUrl: parsed.data.imageUrl }),
+      ...(parsed.data.eventDate !== undefined && { eventDate: parsed.data.eventDate }),
+    },
+    { new: true }
+  );
 
   if (!post) {
     res.status(404).json({ error: "Post não encontrado" });
     return;
   }
 
-  req.log.info({ postId: post.id }, "Post updated");
+  req.log.info({ postId: post._id }, "Post updated");
   res.json(formatPost(post));
 });
 
@@ -98,15 +102,15 @@ router.delete("/posts/:id", async (req, res): Promise<void> => {
   const admin = requireAdmin(req, res);
   if (!admin) return;
 
+  await connectMongo();
+
   const params = DeletePostParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
 
-  const [deleted] = await db.delete(postsTable)
-    .where(eq(postsTable.id, Number(params.data.id)))
-    .returning();
+  const deleted = await Post.findByIdAndDelete(params.data.id);
 
   if (!deleted) {
     res.status(404).json({ error: "Post não encontrado" });
