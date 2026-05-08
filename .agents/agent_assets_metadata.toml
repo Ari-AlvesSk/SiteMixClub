@@ -59,3 +59,9 @@ id = "Tq3VsQ0qsPfLvbZhwwYE4"
 uri = "file://mixclub-kinghost.tar.gz"
 type = "unspecified"
 title = "MixClub - KingHost (com tela de carregamento)"
+
+[[outputs]]
+id = "aCukOzbVZEeodLqfGDp1X"
+uri = "file://mixclub-kinghost.zip"
+type = "unspecified"
+title = "Mix Club — KingHost (frontend)"
