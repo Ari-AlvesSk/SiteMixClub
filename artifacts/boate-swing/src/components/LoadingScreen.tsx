@@ -26,11 +26,11 @@ export default function LoadingScreen({ onReady }: Props) {
     const t1 = setTimeout(() => setStatus("Preparando o ambiente..."), 800);
     const t2 = setTimeout(() => setStatus("Quase lá..."), 1800);
 
-    // Ping the API
+    // Ping both local API and Render backend to ensure they're awake
     const apiBase = (import.meta.env.VITE_API_BASE_URL as string) || "";
-    fetch(`${apiBase}/api/posts`)
-      .catch(() => {}) // ignore errors, just wait
-      .finally(() => {
+    const localPing = fetch(`${apiBase}/api/posts`).catch(() => {});
+    const renderPing = fetch("https://sitemixclub.onrender.com/", { mode: "no-cors" }).catch(() => {});
+    Promise.allSettled([localPing, renderPing]).finally(() => {
         const elapsed = Date.now() - startTime;
         const remaining = Math.max(0, MIN_DISPLAY - elapsed);
         setTimeout(() => {
