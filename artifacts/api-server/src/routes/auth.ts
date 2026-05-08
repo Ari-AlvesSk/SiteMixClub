@@ -1,14 +1,9 @@
 import { Router, type IRouter } from "express";
-import crypto from "crypto";
 import { Admin, connectMongo } from "../lib/mongo";
 import { LoginBody } from "@workspace/api-zod";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
-
-function hashPassword(password: string): string {
-  return crypto.createHash("sha256").update(password).digest("hex");
-}
 
 function generateToken(adminId: string, username: string): string {
   const payload = JSON.stringify({ id: adminId, username, exp: Date.now() + 24 * 60 * 60 * 1000 });
@@ -29,10 +24,10 @@ async function ensureAdminExists() {
   await connectMongo();
   const count = await Admin.countDocuments();
   if (count === 0) {
-    const defaultPassword = process.env.ADMIN_PASSWORD || "mixclub2024";
+    const defaultPassword = process.env.ADMIN_PASSWORD || "mix2024";
     await Admin.create({
       username: "admin",
-      passwordHash: hashPassword(defaultPassword),
+      passwordHash: defaultPassword,
     });
     logger.info("Default admin created (username: admin)");
   }
@@ -48,11 +43,10 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   }
 
   const { username, password } = parsed.data;
-  const passwordHash = hashPassword(password);
 
   const admin = await Admin.findOne({ username });
 
-  if (!admin || admin.passwordHash !== passwordHash) {
+  if (!admin || admin.passwordHash !== password) {
     req.log.warn({ username }, "Failed login attempt");
     res.status(401).json({ error: "Credenciais inválidas" });
     return;
