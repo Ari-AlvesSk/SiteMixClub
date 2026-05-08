@@ -54,6 +54,12 @@ uri = "file://artifacts/boate-swing/src/assets/images/gallery-8.png"
 type = "image"
 title = "Discreet club entrance"
 
+[[generated]]
+id = "rU7fdpZrjDnvC4NDQuuEU"
+uri = "file://artifacts/boate-swing/public/opengraph.png"
+type = "image"
+title = "generated_image"
+
 [[outputs]]
 id = "Tq3VsQ0qsPfLvbZhwwYE4"
 uri = "file://mixclub-kinghost.tar.gz"
@@ -64,4 +70,4 @@ title = "MixClub - KingHost (com tela de carregamento)"
 id = "aCukOzbVZEeodLqfGDp1X"
 uri = "file://mixclub-kinghost.zip"
 type = "unspecified"
-title = "Mix Club — KingHost (frontend)"
+title = "Mix Club — KingHost (com favicon + preview de link)"

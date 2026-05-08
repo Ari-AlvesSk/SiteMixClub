@@ -1,3 +1,10 @@
 <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="180" height="180" rx="36" fill="#FF3C00"/>
+  <rect width="180" height="180" rx="20" fill="#1C1C1C"/>
+  <rect x="1" y="1" width="178" height="178" rx="19" stroke="#CBA54E" stroke-width="2"/>
+  <!-- M -->
+  <text x="90" y="108" font-family="Georgia, serif" font-size="72" font-weight="bold" fill="#CBA54E" text-anchor="middle" letter-spacing="-2">M</text>
+  <!-- decorative line -->
+  <line x1="32" y1="128" x2="148" y2="128" stroke="#CBA54E" stroke-width="1.5" stroke-opacity="0.5"/>
+  <!-- "mix club" small text -->
+  <text x="90" y="148" font-family="Georgia, serif" font-size="16" fill="#CBA54E" text-anchor="middle" letter-spacing="6" fill-opacity="0.8">MIX</text>
 </svg>
