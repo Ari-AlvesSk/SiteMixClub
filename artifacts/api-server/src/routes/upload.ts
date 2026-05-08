@@ -58,7 +58,7 @@ router.post("/upload", async (req, res): Promise<void> => {
 
   fs.writeFileSync(filepath, buffer);
 
-  const imageUrl = `/api/uploads/${filename}`;
+  const imageUrl = `https://sitemixclub.onrender.com/api/uploads/${filename}`;
   res.json({ imageUrl });
 });
 
