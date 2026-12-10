@@ -1,24 +1,9 @@
 import { Router, type IRouter } from "express";
 import { Post, connectMongo } from "../lib/mongo";
 import { CreatePostBody, UpdatePostBody, UpdatePostParams, DeletePostParams } from "@workspace/api-zod";
-import { verifyToken } from "./auth";
+import { requireAdmin } from "../lib/auth";
 
 const router: IRouter = Router();
-
-function requireAdmin(req: any, res: any): { id: string; username: string } | null {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Não autorizado" });
-    return null;
-  }
-  const token = authHeader.slice(7);
-  const payload = verifyToken(token);
-  if (!payload) {
-    res.status(401).json({ error: "Token inválido ou expirado" });
-    return null;
-  }
-  return payload;
-}
 
 function formatPost(p: any) {
   return {
@@ -37,10 +22,7 @@ router.get("/posts", async (_req, res): Promise<void> => {
   res.json(posts.map(formatPost));
 });
 
-router.post("/posts", async (req, res): Promise<void> => {
-  const admin = requireAdmin(req, res);
-  if (!admin) return;
-
+router.post("/posts", requireAdmin, async (req, res): Promise<void> => {
   await connectMongo();
 
   const parsed = CreatePostBody.safeParse(req.body);
@@ -60,10 +42,7 @@ router.post("/posts", async (req, res): Promise<void> => {
   res.status(201).json(formatPost(post));
 });
 
-router.put("/posts/:id", async (req, res): Promise<void> => {
-  const admin = requireAdmin(req, res);
-  if (!admin) return;
-
+router.put("/posts/:id", requireAdmin, async (req, res): Promise<void> => {
   await connectMongo();
 
   const params = UpdatePostParams.safeParse(req.params);
@@ -86,7 +65,7 @@ router.put("/posts/:id", async (req, res): Promise<void> => {
       ...(parsed.data.imageUrl !== undefined && { imageUrl: parsed.data.imageUrl }),
       ...(parsed.data.eventDate !== undefined && { eventDate: parsed.data.eventDate }),
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!post) {
@@ -98,10 +77,7 @@ router.put("/posts/:id", async (req, res): Promise<void> => {
   res.json(formatPost(post));
 });
 
-router.delete("/posts/:id", async (req, res): Promise<void> => {
-  const admin = requireAdmin(req, res);
-  if (!admin) return;
-
+router.delete("/posts/:id", requireAdmin, async (req, res): Promise<void> => {
   await connectMongo();
 
   const params = DeletePostParams.safeParse(req.params);

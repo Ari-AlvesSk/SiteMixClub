@@ -2,7 +2,8 @@ import { Router, type IRouter } from "express";
 import path from "path";
 import fs from "fs";
 import { UploadImageBody } from "@workspace/api-zod";
-import { verifyToken } from "./auth";
+import { requireAdmin } from "../lib/auth";
+import { getSettings, resolveApiUrl } from "../lib/settings";
 
 const router: IRouter = Router();
 
@@ -11,25 +12,7 @@ if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
 
-function requireAdmin(req: any, res: any): { id: string; username: string } | null {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Não autorizado" });
-    return null;
-  }
-  const token = authHeader.slice(7);
-  const payload = verifyToken(token);
-  if (!payload) {
-    res.status(401).json({ error: "Token inválido ou expirado" });
-    return null;
-  }
-  return payload;
-}
-
-router.post("/upload", async (req, res): Promise<void> => {
-  const admin = requireAdmin(req, res);
-  if (!admin) return;
-
+router.post("/upload", requireAdmin, async (req, res): Promise<void> => {
   const parsed = UploadImageBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Dados de imagem inválidos" });
@@ -58,7 +41,8 @@ router.post("/upload", async (req, res): Promise<void> => {
 
   fs.writeFileSync(filepath, buffer);
 
-  const imageUrl = `https://sitemixclub.onrender.com/api/uploads/${filename}`;
+  const settings = await getSettings();
+  const imageUrl = `${resolveApiUrl(settings, req)}/api/uploads/${filename}`;
   res.json({ imageUrl });
 });
 

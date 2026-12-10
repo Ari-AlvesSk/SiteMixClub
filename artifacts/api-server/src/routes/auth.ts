@@ -2,35 +2,47 @@ import { Router, type IRouter } from "express";
 import { Admin, connectMongo } from "../lib/mongo";
 import { LoginBody } from "@workspace/api-zod";
 import { logger } from "../lib/logger";
+import {
+  authenticate,
+  clientIp,
+  hashPassword,
+  rateLimit,
+  signToken,
+  verifyPassword,
+  type Role,
+} from "../lib/auth";
 
 const router: IRouter = Router();
 
-function generateToken(adminId: string, username: string): string {
-  const payload = JSON.stringify({ id: adminId, username, exp: Date.now() + 24 * 60 * 60 * 1000 });
-  return Buffer.from(payload).toString("base64");
-}
-
-export function verifyToken(token: string): { id: string; username: string } | null {
-  try {
-    const payload = JSON.parse(Buffer.from(token, "base64").toString("utf-8"));
-    if (payload.exp < Date.now()) return null;
-    return { id: payload.id, username: payload.username };
-  } catch {
-    return null;
-  }
-}
+const WEAK_DEFAULT = "mix2024";
 
 async function ensureAdminExists() {
   await connectMongo();
   const count = await Admin.countDocuments();
   if (count === 0) {
-    const defaultPassword = process.env.ADMIN_PASSWORD || "mix2024";
+    const initial = process.env.ADMIN_PASSWORD || WEAK_DEFAULT;
     await Admin.create({
       username: "admin",
-      passwordHash: defaultPassword,
+      passwordHash: hashPassword(initial),
+      role: "admin",
+      mustChangePassword: initial === WEAK_DEFAULT,
     });
-    logger.info("Default admin created (username: admin)");
+    logger.info("Admin padrão criado (usuário: admin)");
   }
+}
+
+function userView(a: any) {
+  return {
+    id: String(a._id),
+    username: a.username,
+    role: (a.role as Role) ?? "admin",
+    displayName: a.displayName ?? null,
+    mustChangePassword: !!a.mustChangePassword,
+  };
+}
+
+function escapeRegex(v: string) {
+  return v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 router.post("/auth/login", async (req, res): Promise<void> => {
@@ -38,52 +50,78 @@ router.post("/auth/login", async (req, res): Promise<void> => {
 
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Informe usuário e senha" });
+    return;
+  }
+  const username = parsed.data.username.trim();
+  const { password } = parsed.data;
+
+  const ip = clientIp(req);
+  const userKey = username.toLowerCase();
+  if (!rateLimit(`login:${ip}`, 20, 15 * 60_000) || !rateLimit(`login:${ip}:${userKey}`, 8, 15 * 60_000)) {
+    res.status(429).json({ error: "Muitas tentativas. Aguarde 15 minutos." });
     return;
   }
 
-  const { username, password } = parsed.data;
+  const admin: any = await Admin.findOne({ username: { $regex: `^${escapeRegex(username)}$`, $options: "i" } });
+  const check = admin ? verifyPassword(password, admin.passwordHash) : { ok: false, legacy: false };
 
-  const admin = await Admin.findOne({ username });
-
-  if (!admin || admin.passwordHash !== password) {
-    req.log.warn({ username }, "Failed login attempt");
+  if (!admin || !check.ok || admin.active === false) {
+    req.log.warn({ username: userKey }, "Falha de login");
     res.status(401).json({ error: "Credenciais inválidas" });
     return;
   }
 
-  const token = generateToken(admin._id.toString(), admin.username);
-  req.log.info({ adminId: admin._id }, "Admin logged in");
-  res.json({ token, user: { id: admin._id.toString(), username: admin.username } });
+  // Senha antiga salva em texto puro → converte para hash na hora
+  if (check.legacy) {
+    admin.passwordHash = hashPassword(password);
+    if (password === WEAK_DEFAULT) admin.mustChangePassword = true;
+  }
+  if (!admin.role) admin.role = "admin";
+  admin.lastLoginAt = new Date();
+  await admin.save();
+
+  const token = await signToken({ id: String(admin._id), username: admin.username, role: admin.role });
+  req.log.info({ adminId: String(admin._id), role: admin.role }, "Login");
+  res.json({ token, user: userView(admin) });
 });
 
 router.get("/auth/me", async (req, res): Promise<void> => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Não autorizado" });
-    return;
-  }
-
-  const token = authHeader.slice(7);
-  const payload = verifyToken(token);
-  if (!payload) {
+  const user = await authenticate(req);
+  if (!user) {
     res.status(401).json({ error: "Token inválido ou expirado" });
     return;
   }
+  res.json(user);
+});
 
-  await connectMongo();
-  const admin = await Admin.findById(payload.id).select("-passwordHash");
-
-  if (!admin) {
-    res.status(401).json({ error: "Usuário não encontrado" });
+router.post("/auth/change-password", async (req, res): Promise<void> => {
+  const user = await authenticate(req);
+  if (!user) {
+    res.status(401).json({ error: "Não autorizado" });
     return;
   }
-
-  res.json({ id: admin._id.toString(), username: admin.username });
+  const { currentPassword, newPassword } = req.body ?? {};
+  if (typeof newPassword !== "string" || newPassword.length < 8) {
+    res.status(400).json({ error: "A nova senha precisa ter pelo menos 8 caracteres" });
+    return;
+  }
+  if (newPassword === WEAK_DEFAULT) {
+    res.status(400).json({ error: "Escolha uma senha diferente da padrão" });
+    return;
+  }
+  const admin: any = await Admin.findById(user.id);
+  if (!admin || !verifyPassword(String(currentPassword ?? ""), admin.passwordHash).ok) {
+    res.status(400).json({ error: "Senha atual incorreta" });
+    return;
+  }
+  admin.passwordHash = hashPassword(newPassword);
+  admin.mustChangePassword = false;
+  await admin.save();
+  res.json({ ok: true });
 });
 
 router.post("/auth/logout", async (_req, res): Promise<void> => {
-  logger.info("Admin logged out");
   res.json({ message: "Logout realizado com sucesso" });
 });
 

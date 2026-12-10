@@ -1,120 +1,169 @@
+import { useEffect, useState } from "react";
+import { Link } from "wouter";
 import { motion } from "framer-motion";
-import { Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useListTickets } from "@workspace/api-client-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Check, QrCode, Mail, ShieldCheck, Ticket } from "lucide-react";
+import { FaWhatsapp } from "react-icons/fa";
+import { SectionTitle, TiltCard } from "@/components/fx/Effects";
+import { api, brl, whatsappLink } from "@/lib/api";
 
-const WHATSAPP = "5562991597134";
+export interface ShopTicket {
+  id: string;
+  name: string;
+  price: number;
+  description: string;
+  onlineSale: boolean;
+  soldOut: boolean;
+  remaining: number | null;
+}
+export interface ShopData {
+  salesOpen: boolean;
+  sandbox: boolean;
+  event: { name: string; date: string | null; location: string };
+  tickets: ShopTicket[];
+}
 
-function openWhatsApp(name: string, price: number) {
-  const formatted = price.toFixed(2).replace(".", ",");
-  const text = `Olá! Quero comprar um ingresso ${name} por R$ ${formatted}.`;
-  window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`, "_blank");
+export function useShop() {
+  const [data, setData] = useState<ShopData | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api<ShopData>("/shop")
+      .then((d) => alive && setData(d))
+      .catch(() => alive && setError(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return { data, error, loading: !data && !error };
 }
 
 export default function Pricing() {
-  const { data: tickets, isLoading } = useListTickets();
+  const { data, loading } = useShop();
+  const tickets = data?.tickets ?? [];
+  const highlight = Math.floor(tickets.length / 2);
 
   return (
-    <section id="precos" className="py-24 bg-background">
-      <div className="container mx-auto px-4 md:px-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7 }}
-          viewport={{ once: true }}
-          className="text-center mb-16"
-        >
-          <p className="text-primary uppercase tracking-[0.3em] text-sm font-medium mb-3">Valores</p>
-          <h2 className="font-display text-5xl md:text-6xl text-foreground mb-4">Preços</h2>
-          <div className="w-16 h-px bg-primary mx-auto mb-6" />
-          <p className="text-foreground/60 max-w-xl mx-auto text-sm">
-            Preços sujeitos a alterações em datas especiais. Clique em "Reservar" para falar direto no WhatsApp.
-          </p>
-        </motion.div>
+    <section id="ingressos" className="relative py-24 md:py-36 bg-[#0d0d0d] overflow-hidden">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(203,165,78,0.08),transparent_60%)]" />
+      <div className="relative container mx-auto px-4 md:px-6">
+        <SectionTitle kicker="Garanta sua noite" title="Ingressos">
+          {data?.salesOpen
+            ? "Compre online com Pix ou cartão e receba o ingresso com QR Code na hora, no seu e-mail."
+            : "Escolha seu ingresso e fale com a gente pelo WhatsApp."}
+        </SectionTitle>
 
-        {isLoading && (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
+        {loading && (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="border border-border bg-card p-8 space-y-4">
-                <Skeleton className="h-8 w-1/2" />
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-10 w-1/3" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-10 w-full mt-4" />
-              </div>
+              <div key={i} className="h-[440px] border border-white/10 bg-white/[0.02] animate-pulse" />
             ))}
           </div>
         )}
 
-        {!isLoading && Array.isArray(tickets) && tickets.length > 0 && (
-          <div className={`grid gap-6 max-w-5xl mx-auto ${tickets.length === 1 ? "max-w-sm" : tickets.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
-            {tickets.map((ticket, i) => {
-              const isHighlight = i === Math.floor(tickets.length / 2);
+        {!loading && tickets.length > 0 && (
+          <div
+            className={`grid gap-6 mx-auto ${
+              tickets.length === 1 ? "max-w-sm" : tickets.length === 2 ? "sm:grid-cols-2 max-w-3xl" : "sm:grid-cols-2 lg:grid-cols-3 max-w-6xl"
+            }`}
+          >
+            {tickets.map((t, i) => {
+              const hl = i === highlight && tickets.length > 1;
+              const canBuy = data?.salesOpen && t.onlineSale && !t.soldOut;
               return (
                 <motion.div
-                  key={ticket.id}
-                  initial={{ opacity: 0, y: 30 }}
+                  key={t.id}
+                  initial={{ opacity: 0, y: 50 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: i * 0.1 }}
                   viewport={{ once: true }}
-                  data-testid={`card-pricing-${ticket.name.toLowerCase()}`}
-                  className={`relative flex flex-col p-8 border transition-all duration-300 ${
-                    isHighlight
-                      ? "border-primary bg-primary/5 shadow-[0_0_30px_rgba(203,165,78,0.15)]"
-                      : "border-border bg-card hover:border-primary/40"
-                  }`}
+                  transition={{ duration: 0.7, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] }}
+                  className={hl ? "lg:-translate-y-4" : ""}
                 >
-                  {isHighlight && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <span className="bg-primary text-primary-foreground text-xs uppercase tracking-widest px-4 py-1 font-bold">
-                        Recomendado
-                      </span>
-                    </div>
-                  )}
-
-                  <h3 className={`font-display text-3xl mb-1 ${isHighlight ? "text-primary" : "text-foreground"}`}>
-                    {ticket.name}
-                  </h3>
-                  <p className="text-foreground/50 text-xs uppercase tracking-widest mb-6">{ticket.description}</p>
-                  <p className="text-4xl font-bold text-foreground mb-8">
-                    R$ {ticket.price.toFixed(2).replace(".", ",")}
-                  </p>
-
-                  <ul className="space-y-3 flex-1 mb-8">
-                    <li className="flex items-start gap-2 text-sm text-foreground/70">
-                      <Check size={14} className="text-primary mt-0.5 shrink-0" />
-                      Entrada individual
-                    </li>
-                    <li className="flex items-start gap-2 text-sm text-foreground/70">
-                      <Check size={14} className="text-primary mt-0.5 shrink-0" />
-                      Confirmação via WhatsApp
-                    </li>
-                  </ul>
-
-                  <Button
-                    data-testid={`button-pricing-${ticket.name.toLowerCase()}`}
-                    onClick={() => openWhatsApp(ticket.name, ticket.price)}
-                    className={`w-full rounded-none uppercase tracking-widest text-sm font-bold ${
-                      isHighlight
-                        ? "bg-primary hover:bg-primary/90 text-primary-foreground"
-                        : "bg-transparent border border-primary/40 hover:border-primary hover:bg-primary/5 text-primary"
-                    }`}
+                  <TiltCard
+                    className={`h-full flex flex-col p-8 md:p-10 border ${
+                      hl
+                        ? "border-primary bg-gradient-to-b from-primary/[0.12] to-[#0b0b0b] shadow-[0_0_60px_rgba(203,165,78,0.18)]"
+                        : "border-white/10 bg-[#0b0b0b] hover:border-primary/50"
+                    } transition-colors`}
+                    max={7}
                   >
-                    Reservar
-                  </Button>
+                    <div data-testid={`card-pricing-${t.name.toLowerCase()}`} className="flex flex-col h-full">
+                      {hl && (
+                        <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gold-gradient text-black text-[10px] uppercase tracking-[0.3em] px-4 py-1.5 font-bold">
+                          Mais escolhido
+                        </span>
+                      )}
+                      <div className="flex items-start justify-between mb-6">
+                        <Ticket className={hl ? "text-primary" : "text-primary/60"} size={26} />
+                        {t.soldOut && <span className="text-[10px] uppercase tracking-widest text-destructive border border-destructive/50 px-2 py-1">Esgotado</span>}
+                        {!t.soldOut && t.remaining !== null && t.remaining <= 20 && (
+                          <span className="text-[10px] uppercase tracking-widest text-primary border border-primary/40 px-2 py-1">Últimos {t.remaining}</span>
+                        )}
+                      </div>
+                      <h3 className="font-display text-4xl text-foreground mb-2">{t.name}</h3>
+                      <p className="text-foreground/50 text-sm mb-8 min-h-[2.5rem]">{t.description}</p>
+                      <div className="flex items-baseline gap-1 mb-8">
+                        <span className="text-primary text-lg">R$</span>
+                        <span className="font-display text-6xl text-gold-gradient leading-none pb-1">
+                          {t.price.toFixed(2).split(".")[0]}
+                        </span>
+                        <span className="text-foreground/50 text-lg">,{t.price.toFixed(2).split(".")[1]}</span>
+                      </div>
+                      <ul className="space-y-3 flex-1 mb-10 text-sm text-foreground/65">
+                        {(canBuy
+                          ? [
+                              [QrCode, "QR Code individual e seguro"],
+                              [Mail, "Ingresso enviado no seu e-mail"],
+                              [ShieldCheck, "Pix ou cartão via Mercado Pago"],
+                            ]
+                          : [
+                              [Check, "Entrada individual"],
+                              [FaWhatsapp, "Confirmação pelo WhatsApp"],
+                            ]
+                        ).map(([Icon, text]: any) => (
+                          <li key={text} className="flex items-center gap-3">
+                            <Icon size={15} className="text-primary shrink-0" /> {text}
+                          </li>
+                        ))}
+                      </ul>
+                      {canBuy ? (
+                        <Link
+                          href={`/ingressos?tipo=${t.id}`}
+                          data-testid={`button-pricing-${t.name.toLowerCase()}`}
+                          className={`group relative overflow-hidden w-full text-center uppercase tracking-[0.25em] text-xs font-bold py-4 transition-all ${
+                            hl ? "bg-gold-gradient text-black" : "border border-primary/50 text-primary hover:bg-primary hover:text-black"
+                          }`}
+                        >
+                          <span className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+                          <span className="relative">Comprar agora</span>
+                        </Link>
+                      ) : (
+                        <a
+                          href={whatsappLink(`Olá! Quero comprar um ingresso ${t.name} (${brl(t.price)}).`)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid={`button-pricing-${t.name.toLowerCase()}`}
+                          className="w-full text-center uppercase tracking-[0.25em] text-xs font-bold py-4 border border-primary/50 text-primary hover:bg-primary hover:text-black transition-colors"
+                        >
+                          {t.soldOut ? "Lista de espera" : "Reservar no WhatsApp"}
+                        </a>
+                      )}
+                    </div>
+                  </TiltCard>
                 </motion.div>
               );
             })}
           </div>
         )}
 
-        {!isLoading && (!Array.isArray(tickets) || tickets.length === 0) && (
-          <div className="text-center py-20 border border-border text-foreground/30 text-sm uppercase tracking-widest">
-            Preços em breve
+        {!loading && tickets.length === 0 && (
+          <div className="text-center py-20 border border-white/10 text-foreground/40 text-sm uppercase tracking-widest max-w-xl mx-auto">
+            Valores em breve
           </div>
         )}
+
+        <p className="text-center text-foreground/35 text-xs mt-12 max-w-xl mx-auto">
+          Preços sujeitos a alteração em datas especiais. Entrada somente para maiores de 18 anos com documento com foto.
+        </p>
       </div>
     </section>
   );

@@ -48,3 +48,6 @@ Thumbs.db
 .cache/
 .local/
 .env
+
+# pacote gerado para enviar à KingHost
+site-kinghost-novo.zip

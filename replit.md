@@ -17,7 +17,7 @@ Site completo para a boate de swing "Mix" em São Paulo, com painel de administr
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - Frontend: React + Vite, wouter (routing), Tailwind CSS v4, shadcn/ui, framer-motion
 - API: Express 5
-- DB: PostgreSQL + Drizzle ORM
+- DB: MongoDB (mongoose) — `artifacts/api-server/src/lib/mongo.ts`
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (a partir do spec OpenAPI)
 - Build: esbuild (CJS bundle)
@@ -35,7 +35,7 @@ Site completo para a boate de swing "Mix" em São Paulo, com painel de administr
 
 ## Architecture decisions
 
-- Auth simples: token base64 (24h), senha SHA256, localStorage. Sem JWT library.
+- Auth: token assinado com HMAC-SHA256 (12h), senhas com scrypt, perfis `admin` e `portaria` (`artifacts/api-server/src/lib/auth.ts`).
 - Posts são públicos para leitura (`GET /api/posts`); criação/deleção exige token admin.
 - custom-fetch.ts lê `adminToken` do localStorage e injeta `Authorization: Bearer` automaticamente em todas as mutations.
 - Codegen: orval gera hooks e schemas Zod a partir do `openapi.yaml`. Após codegen, um script pós-processamento cria o `index.ts` do `api-zod`.
@@ -45,7 +45,8 @@ Site completo para a boate de swing "Mix" em São Paulo, com painel de administr
 
 - Site público: Hero, Sobre a Casa, Programação semanal, Galeria de fotos, Tabela de preços, FAQ (Primeira Vez?), Festas (eventos do banco), Equipe, Contato com formulário e WhatsApp.
 - Painel admin em `/admin`: login com credenciais, listagem de posts com opção de remover, formulário para publicar novos eventos (título, descrição, URL de imagem, data do evento).
-- Credenciais padrão: `admin` / `mix2024`
+- Primeiro acesso: usuário `admin` com a senha antiga; o painel obriga a trocar a senha no primeiro login.
+- Ingressos online (Mercado Pago), portaria com QR Code e financeiro: ver `INGRESSOS-ONLINE.md`.
 
 ## User preferences
 

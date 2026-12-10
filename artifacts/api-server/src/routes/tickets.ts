@@ -1,24 +1,7 @@
 import { Router, type IRouter } from "express";
 import { Ticket, connectMongo } from "../lib/mongo";
-import { UpdateTicketsBody } from "@workspace/api-zod";
-import { verifyToken } from "./auth";
 
 const router: IRouter = Router();
-
-function requireAdmin(req: any, res: any): { id: string; username: string } | null {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Não autorizado" });
-    return null;
-  }
-  const token = authHeader.slice(7);
-  const payload = verifyToken(token);
-  if (!payload) {
-    res.status(401).json({ error: "Token inválido ou expirado" });
-    return null;
-  }
-  return payload;
-}
 
 const DEFAULT_TICKETS = [
   { name: "Pista", price: 30, description: "Acesso à pista de dança" },
@@ -26,7 +9,7 @@ const DEFAULT_TICKETS = [
   { name: "Camarote", price: 120, description: "Camarote exclusivo com open bar" },
 ];
 
-async function ensureTicketsExist() {
+export async function ensureTicketsExist() {
   await connectMongo();
   try {
     const count = await Ticket.countDocuments();
@@ -61,21 +44,6 @@ router.get("/tickets", async (_req, res): Promise<void> => {
   }
 });
 
-router.put("/tickets", async (req, res): Promise<void> => {
-  const admin = requireAdmin(req, res);
-  if (!admin) return;
-
-  await connectMongo();
-
-  const parsed = UpdateTicketsBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-
-  await Ticket.deleteMany({});
-  const created = await Ticket.insertMany(parsed.data);
-  res.json(created.map(formatTicket));
-});
+// Edição dos ingressos: PUT /api/admin/tickets (mantém os IDs para o controle de vendas)
 
 export default router;

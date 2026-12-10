@@ -1,23 +1,8 @@
 import { Router, type IRouter } from "express";
 import { GalleryImage, connectMongo } from "../lib/mongo";
-import { verifyToken } from "./auth";
+import { requireAdmin } from "../lib/auth";
 
 const router: IRouter = Router();
-
-function requireAdmin(req: any, res: any): { id: string; username: string } | null {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Não autorizado" });
-    return null;
-  }
-  const token = authHeader.slice(7);
-  const payload = verifyToken(token);
-  if (!payload) {
-    res.status(401).json({ error: "Token inválido ou expirado" });
-    return null;
-  }
-  return payload;
-}
 
 function formatImage(img: any) {
   return {
@@ -34,10 +19,7 @@ router.get("/gallery", async (_req, res): Promise<void> => {
   res.json(images.map(formatImage));
 });
 
-router.post("/gallery", async (req, res): Promise<void> => {
-  const admin = requireAdmin(req, res);
-  if (!admin) return;
-
+router.post("/gallery", requireAdmin, async (req, res): Promise<void> => {
   await connectMongo();
 
   const { imageUrl, order } = req.body;
@@ -54,10 +36,7 @@ router.post("/gallery", async (req, res): Promise<void> => {
   res.status(201).json(formatImage(image));
 });
 
-router.delete("/gallery/:id", async (req, res): Promise<void> => {
-  const admin = requireAdmin(req, res);
-  if (!admin) return;
-
+router.delete("/gallery/:id", requireAdmin, async (req, res): Promise<void> => {
   await connectMongo();
 
   const deleted = await GalleryImage.findByIdAndDelete(req.params.id);
