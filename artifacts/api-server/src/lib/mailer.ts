@@ -138,7 +138,8 @@ export function renderTicketEmail(order: any, opts: { statusUrl: string }) {
 export async function sendTicketEmail(order: any, siteUrlHint?: string) {
   const s = await getSettings();
   if (!smtpConfigured(s)) throw new Error("E-mail (SMTP) não configurado no painel");
-  const siteUrl = siteUrlHint || resolveSiteUrl(s);
+  // Prioridade: configuração do painel → endereço salvo no pedido → dica da requisição
+  const siteUrl = s.siteUrl ? resolveSiteUrl(s) : order.siteUrl || siteUrlHint || resolveSiteUrl(s);
   const qr = await ticketQrPng(ticketQrUrl(siteUrl, order.ticketToken));
   const statusUrl = `${siteUrl}/ingresso/status?pedido=${order._id}&chave=${order.accessKey}`;
   const { html, text } = renderTicketEmail(order, { statusUrl });

@@ -139,10 +139,18 @@ export function resolveApiUrl(s: AppSettings, req?: Request): string {
   return "";
 }
 
-/** URL pública do site (usada no QR code e nos links de retorno). */
+/**
+ * URL pública do site (usada no QR code e nos links de retorno).
+ * Ordem: configuração do painel / SITE_URL → endereço enviado pelo próprio site (X-Site-Base,
+ * aceito só se for do mesmo domínio do cabeçalho Origin) → Origin → URL da API.
+ */
 export function resolveSiteUrl(s: AppSettings, req?: Request): string {
   if (s.siteUrl) return stripSlash(s.siteUrl);
   const origin = req?.get("origin");
+  const base = req?.get("x-site-base");
+  if (origin && base && /^https?:\/\/[^\s]+$/.test(base) && (base === origin || base.startsWith(`${origin}/`))) {
+    return stripSlash(base);
+  }
   if (origin && /^https?:\/\//.test(origin)) return stripSlash(origin);
   return resolveApiUrl(s, req);
 }

@@ -20,5 +20,6 @@
   },
   "dependencies": {
     "fflate": "^0.8.2"
-  }
+  },
+  "packageManager": "pnpm@10.34.9"
 }
