@@ -6,6 +6,10 @@ import uploadRouter from "./upload";
 import ticketsRouter from "./tickets";
 import eventsRouter from "./events";
 import galleryRouter from "./gallery";
+import checkoutRouter from "./checkout";
+import webhooksRouter from "./webhooks";
+import portariaRouter from "./portaria";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
@@ -16,5 +20,9 @@ router.use(uploadRouter);
 router.use(ticketsRouter);
 router.use(eventsRouter);
 router.use(galleryRouter);
+router.use(checkoutRouter);
+router.use(webhooksRouter);
+router.use(portariaRouter);
+router.use(adminRouter);
 
 export default router;

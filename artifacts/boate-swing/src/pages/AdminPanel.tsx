@@ -1,30 +1,31 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import {
-  useLogin,
   useListPosts,
   useCreatePost,
   useUpdatePost,
   useDeletePost,
   useUploadImage,
-  useListTickets,
-  useUpdateTickets,
   useGetEventConfig,
   useUpdateEventConfig,
   useListGalleryImages,
   useAddGalleryImage,
   useDeleteGalleryImage,
   getListPostsQueryKey,
-  getListTicketsQueryKey,
   getGetEventConfigQueryKey,
   getListGalleryImagesQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Logo } from "@/components/brand/Logo";
+import { api, ApiError } from "@/lib/api";
+import FinanceTab from "./admin/FinanceTab";
+import TeamTab from "./admin/TeamTab";
+import TicketsAdminTab from "./admin/TicketsAdminTab";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Trash2, Plus, LogOut, ImageOff, CalendarDays, Lock, Edit2, X,
-  Ticket as TicketIcon, Settings, Image as ImageIcon, Save, Check, Images
+  Ticket as TicketIcon, Settings, Image as ImageIcon, Save, Check, Images, Wallet, Users, ScanLine, KeyRound, Loader2
 } from "lucide-react";
 
 const TOKEN_KEY = "mix_admin_token";
@@ -456,100 +457,6 @@ function GalleryTab() {
   );
 }
 
-// ─── Tab: Ingressos ──────────────────────────────────────────────────────────
-function TicketsTab() {
-  const queryClient = useQueryClient();
-  const { data: tickets, isLoading } = useListTickets();
-  const updateTickets = useUpdateTickets();
-  const [form, setForm] = useState<Array<{ name: string; price: number; description: string }>>([]);
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    if (tickets && form.length === 0) {
-      setForm(tickets.map((t) => ({ name: t.name, price: t.price, description: t.description })));
-    }
-  }, [tickets]);
-
-  function handleChange(i: number, field: "name" | "price" | "description", value: string) {
-    const next = [...form];
-    next[i] = { ...next[i], [field]: field === "price" ? parseFloat(value) || 0 : value };
-    setForm(next);
-  }
-
-  function handleSave() {
-    updateTickets.mutate({ data: form }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListTicketsQueryKey() });
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
-      },
-    });
-  }
-
-  if (isLoading) return <div className="text-foreground/40 text-sm uppercase tracking-widest animate-pulse text-center py-20">Carregando...</div>;
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="font-display text-3xl text-foreground">Ingressos</h2>
-        {saved && <span className="text-primary text-xs uppercase tracking-widest flex items-center gap-1"><Check size={12} /> Salvo!</span>}
-      </div>
-
-      <div className="space-y-6">
-        {form.map((ticket, i) => (
-          <div key={i} className="bg-card border border-border p-8">
-            <p className="text-primary text-xs uppercase tracking-widest mb-5 flex items-center gap-2">
-              <TicketIcon size={12} />
-              Lote {i + 1}
-            </p>
-            <div className="grid sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Nome</label>
-                <input
-                  type="text"
-                  value={ticket.name}
-                  onChange={(e) => handleChange(i, "name", e.target.value)}
-                  className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground text-sm transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Preço (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={ticket.price}
-                  onChange={(e) => handleChange(i, "price", e.target.value)}
-                  className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground text-sm transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Descrição</label>
-                <input
-                  type="text"
-                  value={ticket.description}
-                  onChange={(e) => handleChange(i, "description", e.target.value)}
-                  className="w-full bg-background border border-border focus:border-primary outline-none px-4 py-3 text-foreground text-sm transition-colors"
-                />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-6">
-        <Button
-          onClick={handleSave}
-          disabled={updateTickets.isPending}
-          className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-none uppercase tracking-widest text-xs font-bold px-8 py-4 flex items-center gap-2"
-        >
-          <Save size={14} />
-          {updateTickets.isPending ? "Salvando..." : "Salvar Ingressos"}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 // ─── Tab: Evento ─────────────────────────────────────────────────────────────
 function EventTab() {
   const queryClient = useQueryClient();
@@ -659,42 +566,124 @@ function EventTab() {
   );
 }
 
+// ─── Troca de senha (obrigatória quando ainda é a padrão) ───────────────────
+function ChangePasswordModal({ token, forced, onDone, onClose }: { token: string; forced: boolean; onDone: () => void; onClose: () => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [next2, setNext2] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+      <form
+        className="w-full max-w-md bg-[#0f0f0f] border border-primary/40 p-8 space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError("");
+          if (next.length < 8) return setError("A nova senha precisa ter pelo menos 8 caracteres.");
+          if (next !== next2) return setError("As senhas não conferem.");
+          setBusy(true);
+          try {
+            await api("/auth/change-password", { token, body: { currentPassword: current, newPassword: next } });
+            onDone();
+          } catch (ex) {
+            setError((ex as ApiError).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <KeyRound className="text-primary" />
+        <h2 className="font-display text-3xl">{forced ? "Troque a senha padrão" : "Alterar senha"}</h2>
+        {forced && (
+          <p className="text-foreground/55 text-sm">
+            Por segurança, a senha padrão precisa ser trocada antes de usar o painel — ela dá acesso ao financeiro e aos dados dos clientes.
+          </p>
+        )}
+        <div>
+          <label className="mix-label">Senha atual</label>
+          <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} className="mix-input" autoComplete="current-password" />
+        </div>
+        <div>
+          <label className="mix-label">Nova senha</label>
+          <input type="password" value={next} onChange={(e) => setNext(e.target.value)} className="mix-input" autoComplete="new-password" />
+        </div>
+        <div>
+          <label className="mix-label">Repita a nova senha</label>
+          <input type="password" value={next2} onChange={(e) => setNext2(e.target.value)} className="mix-input" autoComplete="new-password" />
+        </div>
+        {error && <p className="text-destructive text-sm">{error}</p>}
+        <div className="flex gap-3 pt-2">
+          <Button type="submit" disabled={busy} className="flex-1 bg-primary hover:bg-primary/90 text-black rounded-none uppercase tracking-widest text-xs font-bold py-5">
+            {busy ? <Loader2 size={14} className="animate-spin" /> : "Salvar nova senha"}
+          </Button>
+          {!forced && (
+            <Button type="button" onClick={onClose} className="bg-transparent border border-white/15 text-foreground/60 rounded-none text-xs uppercase tracking-widest py-5">
+              Cancelar
+            </Button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
+
 // ─── Main: AdminPanel ────────────────────────────────────────────────────────
-type Tab = "posts" | "gallery" | "tickets" | "event";
+type Tab = "finance" | "tickets" | "posts" | "gallery" | "event" | "team";
+
+interface Me {
+  id: string;
+  username: string;
+  role: "admin" | "portaria";
+  displayName: string | null;
+  mustChangePassword: boolean;
+}
 
 export default function AdminPanel() {
   const [, setLocation] = useLocation();
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
-  const [adminName, setAdminName] = useState<string | null>(() => localStorage.getItem("adminName"));
+  const [me, setMe] = useState<Me | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
-  const [activeTab, setActiveTab] = useState<Tab>("posts");
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [activeTab, setActiveTab] = useState<Tab>("finance");
+  const [showPwd, setShowPwd] = useState(false);
+  const adminName = me?.displayName || me?.username || null;
 
-  const loginMutation = useLogin({
-    mutation: {
-      onSuccess: (data) => {
-        localStorage.setItem(TOKEN_KEY, data.token);
-        localStorage.setItem("adminName", data.user.username);
-        setToken(data.token);
-        setAdminName(data.user.username);
-        setLoginError("");
-      },
-      onError: () => setLoginError("Credenciais inválidas. Tente novamente."),
-    },
-  });
+  // Confere se o login salvo ainda vale (logins antigos/inseguros são descartados)
+  useEffect(() => {
+    if (!token) return;
+    api<Me>("/auth/me", { token })
+      .then(setMe)
+      .catch(() => handleLogout());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
-  function handleLogin(e: React.FormEvent) {
+  async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     if (!username || !password) { setLoginError("Preencha usuário e senha."); return; }
-    loginMutation.mutate({ data: { username, password } });
+    setLoggingIn(true);
+    setLoginError("");
+    try {
+      const data = await api<{ token: string; user: Me }>("/auth/login", { body: { username, password } });
+      localStorage.setItem(TOKEN_KEY, data.token);
+      localStorage.setItem("adminName", data.user.username);
+      setMe(data.user);
+      setToken(data.token);
+      setPassword("");
+    } catch (ex) {
+      setLoginError((ex as ApiError).message || "Credenciais inválidas. Tente novamente.");
+    } finally {
+      setLoggingIn(false);
+    }
   }
 
   function handleLogout() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem("adminName");
     setToken(null);
-    setAdminName(null);
+    setMe(null);
   }
 
   if (!token) {
@@ -702,7 +691,7 @@ export default function AdminPanel() {
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
         <div className="w-full max-w-md">
           <div className="text-center mb-10">
-            <a href="/" className="font-display text-5xl text-primary block mb-2">Mix Club</a>
+            <a href="/" className="inline-block mb-3"><Logo size={56} /></a>
             <div className="flex items-center justify-center gap-2 text-foreground/40 text-xs uppercase tracking-widest">
               <Lock size={12} />
               Acesso Restrito — Equipe
@@ -739,10 +728,10 @@ export default function AdminPanel() {
 
               <Button
                 type="submit"
-                disabled={loginMutation.isPending}
+                disabled={loggingIn}
                 className="w-full bg-primary hover:bg-primary/90 text-primary-foreground rounded-none uppercase tracking-widest text-sm font-bold py-5 mt-2"
               >
-                {loginMutation.isPending ? "Entrando..." : "Entrar"}
+                {loggingIn ? "Entrando..." : "Entrar"}
               </Button>
             </form>
 
@@ -760,18 +749,48 @@ export default function AdminPanel() {
     );
   }
 
+  if (!me) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (me.role !== "admin") {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-4">
+        <div className="max-w-md text-center border border-white/10 bg-card p-10">
+          <ScanLine className="mx-auto text-primary mb-4" />
+          <h2 className="font-display text-3xl mb-3">Acesso de portaria</h2>
+          <p className="text-foreground/55 text-sm mb-8">Seu usuário é da portaria. Use a tela de leitura de ingressos.</p>
+          <div className="flex gap-3 justify-center">
+            <Button onClick={() => setLocation("/portaria")} className="bg-primary text-black rounded-none uppercase tracking-widest text-xs font-bold px-6 py-5">
+              Abrir portaria
+            </Button>
+            <Button onClick={handleLogout} className="bg-transparent border border-white/15 text-foreground/60 rounded-none uppercase tracking-widest text-xs px-6 py-5">
+              Sair
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
-    { id: "posts", label: "Publicações", icon: <ImageIcon size={14} /> },
-    { id: "gallery", label: "Fotos", icon: <Images size={14} /> },
+    { id: "finance", label: "Financeiro", icon: <Wallet size={14} /> },
     { id: "tickets", label: "Ingressos", icon: <TicketIcon size={14} /> },
+    { id: "posts", label: "Festas", icon: <ImageIcon size={14} /> },
+    { id: "gallery", label: "Fotos", icon: <Images size={14} /> },
     { id: "event", label: "Evento", icon: <Settings size={14} /> },
+    { id: "team", label: "Equipe", icon: <Users size={14} /> },
   ];
 
   return (
     <div className="min-h-screen bg-background">
       <header className="bg-card border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 z-50">
         <div className="flex items-center gap-4">
-          <a href="/" className="font-display text-3xl text-primary">Mix Club</a>
+          <a href="/"><Logo size={34} /></a>
           <span className="text-foreground/30 text-xs uppercase tracking-widest hidden sm:block">Painel Admin</span>
         </div>
         <div className="flex items-center gap-4">
@@ -780,6 +799,13 @@ export default function AdminPanel() {
               Olá, <span className="text-primary">{adminName}</span>
             </span>
           )}
+          <Button
+            onClick={() => setShowPwd(true)}
+            className="bg-transparent border border-border hover:border-primary/50 text-foreground/50 hover:text-primary rounded-none text-xs uppercase tracking-widest px-3 py-2 hidden sm:flex items-center gap-2"
+            title="Alterar senha"
+          >
+            <KeyRound size={14} />
+          </Button>
           <Button
             onClick={handleLogout}
             className="bg-transparent border border-border hover:border-primary/50 text-foreground/50 hover:text-primary rounded-none text-xs uppercase tracking-widest px-4 py-2 flex items-center gap-2"
@@ -791,7 +817,7 @@ export default function AdminPanel() {
       </header>
 
       <div className="border-b border-border">
-        <div className="max-w-5xl mx-auto px-4 md:px-6 flex gap-0 overflow-x-auto">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 flex gap-0 overflow-x-auto">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -809,12 +835,26 @@ export default function AdminPanel() {
         </div>
       </div>
 
-      <main className="max-w-5xl mx-auto px-4 md:px-6 py-10">
+      <main className="max-w-7xl mx-auto px-4 md:px-6 py-10">
+        {activeTab === "finance" && <FinanceTab />}
+        {activeTab === "tickets" && <TicketsAdminTab />}
         {activeTab === "posts" && <PostsTab />}
         {activeTab === "gallery" && <GalleryTab />}
-        {activeTab === "tickets" && <TicketsTab />}
         {activeTab === "event" && <EventTab />}
+        {activeTab === "team" && <TeamTab currentUserId={me.id} />}
       </main>
+
+      {(me.mustChangePassword || showPwd) && (
+        <ChangePasswordModal
+          token={token}
+          forced={me.mustChangePassword}
+          onClose={() => setShowPwd(false)}
+          onDone={() => {
+            setShowPwd(false);
+            setMe({ ...me, mustChangePassword: false });
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,14 +1,28 @@
-import { useState, useEffect } from "react";
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { useState, useEffect, lazy, Suspense } from "react";
+import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
-import AdminPanel from "@/pages/AdminPanel";
+// Telas carregadas só quando abertas (deixa a página inicial mais leve)
+const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
+const Ingressos = lazy(() => import("@/pages/Ingressos"));
+const IngressoStatus = lazy(() => import("@/pages/IngressoStatus"));
+const Portaria = lazy(() => import("@/pages/Portaria"));
+
+function PageLoader() {
+  return (
+    <div className="min-h-screen bg-[#0b0b0b] flex items-center justify-center">
+      <div className="w-10 h-10 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+    </div>
+  );
+}
 import LoadingScreen from "@/components/LoadingScreen";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
+});
 
 const RENDER_KEEPALIVE_URL = "https://sitemixclub.onrender.com/";
 const KEEPALIVE_INTERVAL_MS = 10 * 60 * 1000;
@@ -24,35 +38,51 @@ function useKeepAlive() {
   }, []);
 }
 
+function ScrollToTop() {
+  const [location] = useLocation();
+  useEffect(() => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  }, []);
+  useEffect(() => {
+    if (!window.location.hash) window.scrollTo(0, 0);
+  }, [location]);
+  return null;
+}
+
 function Router() {
   return (
-    <Switch>
-      <Route path="/" component={Home} />
-      <Route path="/admin" component={AdminPanel} />
-      <Route component={NotFound} />
-    </Switch>
+    <>
+      <ScrollToTop />
+      <Suspense fallback={<PageLoader />}>
+      <Switch>
+        <Route path="/" component={Home} />
+        <Route path="/ingressos" component={Ingressos} />
+        <Route path="/ingresso/status" component={IngressoStatus} />
+        <Route path="/portaria" component={Portaria} />
+        <Route path="/admin" component={AdminPanel} />
+        <Route component={NotFound} />
+      </Switch>
+      </Suspense>
+    </>
   );
 }
 
 function App() {
-  const [ready, setReady] = useState(false);
+  // A tela de abertura só aparece na página inicial
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const path = window.location.pathname.slice(base.length) || "/";
+  const [ready, setReady] = useState(path !== "/");
   useKeepAlive();
 
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         {!ready && <LoadingScreen onReady={() => setReady(true)} />}
-        <div
-          style={{
-            opacity: ready ? 1 : 0,
-            transition: "opacity 0.6s ease",
-            pointerEvents: ready ? "auto" : "none",
-          }}
-        >
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+        {ready && (
+          <WouterRouter base={base}>
             <Router />
           </WouterRouter>
-        </div>
+        )}
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

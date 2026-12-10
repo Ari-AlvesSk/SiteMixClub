@@ -1,170 +1,122 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { FaWhatsapp, FaInstagram, FaFacebook, FaYoutube } from "react-icons/fa";
-import { MapPin, Phone, Clock } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { FaWhatsapp, FaInstagram } from "react-icons/fa";
+import { MapPin, Phone, Clock, Navigation, Send } from "lucide-react";
+import { SectionTitle } from "@/components/fx/Effects";
+import { INSTAGRAM_URL, whatsappLink } from "@/lib/api";
+
+const ADDRESS = "R. Goiás, Qd 32 - Lote 15 - Nossa Sra. de Lourdes, Aparecida de Goiânia - GO, 74922-340";
+const MAPS_EMBED = `https://www.google.com/maps?q=${encodeURIComponent(ADDRESS)}&output=embed`;
+const MAPS_ROUTE = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ADDRESS)}`;
 
 export default function Contact() {
+  const [name, setName] = useState("");
+  const [msg, setMsg] = useState("");
+
   return (
-    <section id="contato" className="py-24 bg-background">
+    <section id="contato" className="py-24 md:py-36 bg-[#0b0b0b]">
       <div className="container mx-auto px-4 md:px-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7 }}
-          viewport={{ once: true }}
-          className="text-center mb-16"
-        >
-          <p className="text-primary uppercase tracking-[0.3em] text-sm font-medium mb-3">
-            Fale Conosco
-          </p>
-          <h2 className="font-display text-5xl md:text-6xl text-foreground mb-4">
-            Contato
-          </h2>
-          <div className="w-16 h-px bg-primary mx-auto" />
-        </motion.div>
+        <SectionTitle kicker="Fale com a gente" title="Contato" />
 
-        <div className="grid lg:grid-cols-2 gap-12 max-w-5xl mx-auto">
-          {/* Left: Info */}
+        <div className="grid lg:grid-cols-[1fr_1.2fr] gap-6 max-w-6xl mx-auto">
           <motion.div
-            initial={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, x: -30 }}
             whileInView={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6 }}
+            transition={{ duration: 0.7 }}
             viewport={{ once: true }}
-            className="space-y-8"
+            className="border border-white/10 bg-[#0d0d0d] p-8 md:p-10 flex flex-col"
           >
-            <div>
-              <h3 className="font-display text-2xl text-primary mb-6">
-                Informações
-              </h3>
-              <div className="space-y-5">
-                <div className="flex items-start gap-4">
-                  <MapPin size={18} className="text-primary mt-0.5 shrink-0" />
+            <div className="space-y-7 flex-1">
+              {[
+                { icon: MapPin, t: "R. Goiás, Qd 32 - Lote 15 - Nossa Sra. de Lourdes", s: "Aparecida de Goiânia - GO — CEP 74922-340" },
+                { icon: Phone, t: "(62) 9159-7134", s: "WhatsApp disponível" },
+                { icon: Clock, t: "Sexta e sábado — 22h às 04h", s: "Domingo a quinta: fechado" },
+              ].map(({ icon: Icon, t, s }) => (
+                <div key={t} className="flex items-start gap-5">
+                  <div className="w-11 h-11 border border-primary/30 flex items-center justify-center shrink-0">
+                    <Icon size={18} className="text-primary" />
+                  </div>
                   <div>
-                    <p className="text-foreground/80 text-sm">
-                      R. Goiás, Qd 32 - lote 15 - Nossa Sra. de Lourdes
-                    </p>
-                    <p className="text-foreground/50 text-xs mt-0.5">
-                      Aparecida de Goiânia - GO — CEP 74922-340
-                    </p>
+                    <p className="text-foreground/85 text-sm">{t}</p>
+                    <p className="text-foreground/45 text-xs mt-1">{s}</p>
                   </div>
                 </div>
-                <div className="flex items-start gap-4">
-                  <Phone size={18} className="text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-foreground/80 text-sm">(62) 9159-7134</p>
-                    <p className="text-foreground/50 text-xs mt-0.5">
-                      WhatsApp disponível
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-4">
-                  <Clock size={18} className="text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-foreground/80 text-sm">
-                      SEX — SAB: 22h às 04h
-                    </p>
-                    <p className="text-foreground/50 text-xs mt-0.5">
-                      DOM — QUI: Fechado
-                    </p>
-                  </div>
-                </div>
-              </div>
+              ))}
             </div>
 
-            <div>
-              <h3 className="font-display text-xl text-foreground mb-4">
-                Redes Sociais
-              </h3>
-              <div className="flex items-center gap-4">
-                <a
-                  href="#"
-                  data-testid="link-social-instagram"
-                  className="w-10 h-10 border border-border hover:border-primary flex items-center justify-center text-foreground/60 hover:text-primary transition-all duration-200"
-                  aria-label="Instagram"
-                >
-                  <FaInstagram size={18} />
-                </a>
-                <a
-                  href="#"
-                  data-testid="link-social-facebook"
-                  className="w-10 h-10 border border-border hover:border-primary flex items-center justify-center text-foreground/60 hover:text-primary transition-all duration-200"
-                  aria-label="Facebook"
-                >
-                  <FaFacebook size={18} />
-                </a>
-                <a
-                  href="#"
-                  data-testid="link-social-youtube"
-                  className="w-10 h-10 border border-border hover:border-primary flex items-center justify-center text-foreground/60 hover:text-primary transition-all duration-200"
-                  aria-label="YouTube"
-                >
-                  <FaYoutube size={18} />
-                </a>
-              </div>
-            </div>
-
-            <a
-              href="https://wa.me/556291597134"
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="link-whatsapp"
-            >
-              <Button className="bg-green-700 hover:bg-green-600 text-white rounded-none uppercase tracking-widest text-sm font-bold px-6 py-5 flex items-center gap-2">
-                <FaWhatsapp size={18} />
-                Chamar no WhatsApp
-              </Button>
-            </a>
-          </motion.div>
-
-          {/* Right: Form */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            viewport={{ once: true }}
-          >
-            <h3 className="font-display text-2xl text-primary mb-6">
-              Envie uma Mensagem
-            </h3>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                const text = `Olá! ${name ? `Sou ${name}. ` : ""}${msg || "Gostaria de mais informações."}`;
+                window.open(whatsappLink(text), "_blank", "noopener");
               }}
-              className="space-y-4"
+              className="mt-10 pt-8 border-t border-white/10 space-y-3"
               data-testid="form-contact"
             >
-              <div>
-                <input
-                  type="text"
-                  placeholder="Seu nome"
-                  data-testid="input-contact-name"
-                  className="w-full bg-card border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/30 text-sm transition-colors"
-                />
-              </div>
-              <div>
-                <input
-                  type="email"
-                  placeholder="Seu e-mail"
-                  data-testid="input-contact-email"
-                  className="w-full bg-card border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/30 text-sm transition-colors"
-                />
-              </div>
-              <div>
-                <textarea
-                  placeholder="Sua mensagem"
-                  rows={5}
-                  data-testid="textarea-contact-message"
-                  className="w-full bg-card border border-border focus:border-primary outline-none px-4 py-3 text-foreground placeholder:text-foreground/30 text-sm transition-colors resize-none"
-                />
-              </div>
-              <Button
+              <p className="text-[10px] uppercase tracking-[0.35em] text-primary mb-2">Mande uma mensagem</p>
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Seu nome" className="mix-input" data-testid="input-contact-name" />
+              <textarea
+                value={msg}
+                onChange={(e) => setMsg(e.target.value)}
+                placeholder="Sua mensagem"
+                rows={3}
+                className="mix-input resize-none"
+                data-testid="textarea-contact-message"
+              />
+              <button
                 type="submit"
                 data-testid="button-contact-submit"
-                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground rounded-none uppercase tracking-widest text-sm font-bold py-5"
+                className="w-full inline-flex items-center justify-center gap-2 bg-[#1f7a46] hover:bg-[#23904f] text-white uppercase tracking-[0.25em] text-xs font-bold py-4 transition-colors"
               >
-                Enviar Mensagem
-              </Button>
+                <FaWhatsapp size={16} /> Enviar pelo WhatsApp <Send size={13} />
+              </button>
             </form>
+
+            <div className="flex items-center gap-3 mt-6">
+              {INSTAGRAM_URL && (<a
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                className="w-10 h-10 border border-white/10 hover:border-primary flex items-center justify-center text-foreground/60 hover:text-primary transition-colors"
+              >
+                <FaInstagram size={17} />
+              </a>)}
+              <a
+                href={whatsappLink("Olá!")}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp"
+                data-testid="link-whatsapp"
+                className="w-10 h-10 border border-white/10 hover:border-[#25D366] flex items-center justify-center text-foreground/60 hover:text-[#25D366] transition-colors"
+              >
+                <FaWhatsapp size={17} />
+              </a>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, x: 30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.7, delay: 0.1 }}
+            viewport={{ once: true }}
+            className="relative min-h-[420px] border border-primary/25 overflow-hidden group"
+          >
+            <iframe
+              title="Mapa — Mix Club"
+              src={MAPS_EMBED}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              className="absolute inset-0 w-full h-full [filter:grayscale(1)_invert(0.92)_contrast(0.9)_sepia(0.25)] group-hover:[filter:grayscale(0.4)_invert(0.92)_contrast(0.95)_sepia(0.15)] transition-[filter] duration-700"
+            />
+            <a
+              href={MAPS_ROUTE}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="absolute bottom-5 left-5 inline-flex items-center gap-2 bg-gold-gradient text-black uppercase tracking-[0.25em] text-[11px] font-bold px-5 py-3.5 shadow-xl"
+            >
+              <Navigation size={14} /> Como chegar
+            </a>
           </motion.div>
         </div>
       </div>

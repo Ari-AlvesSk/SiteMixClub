@@ -1,24 +1,9 @@
 import { Router, type IRouter } from "express";
 import { EventConfig, connectMongo } from "../lib/mongo";
 import { UpdateEventConfigBody } from "@workspace/api-zod";
-import { verifyToken } from "./auth";
+import { requireAdmin } from "../lib/auth";
 
 const router: IRouter = Router();
-
-function requireAdmin(req: any, res: any): { id: string; username: string } | null {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Não autorizado" });
-    return null;
-  }
-  const token = authHeader.slice(7);
-  const payload = verifyToken(token);
-  if (!payload) {
-    res.status(401).json({ error: "Token inválido ou expirado" });
-    return null;
-  }
-  return payload;
-}
 
 const DEFAULT_CONFIG = {
   key: "main",
@@ -61,10 +46,7 @@ router.get("/event-config", async (_req, res): Promise<void> => {
   }
 });
 
-router.put("/event-config", async (req, res): Promise<void> => {
-  const admin = requireAdmin(req, res);
-  if (!admin) return;
-
+router.put("/event-config", requireAdmin, async (req, res): Promise<void> => {
   await connectMongo();
   await ensureConfigExists();
 
@@ -81,7 +63,7 @@ router.put("/event-config", async (req, res): Promise<void> => {
       ...(parsed.data.eventDate !== undefined && { eventDate: parsed.data.eventDate }),
       ...(parsed.data.eventLocation !== undefined && { eventLocation: parsed.data.eventLocation }),
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   res.json(formatConfig(config));

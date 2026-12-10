@@ -1,63 +1,78 @@
-import { FaInstagram, FaFacebook, FaYoutube, FaWhatsapp } from "react-icons/fa";
+import { Link } from "wouter";
+import { FaInstagram, FaWhatsapp } from "react-icons/fa";
+import { Logo, LogoMark } from "@/components/brand/Logo";
+import { INSTAGRAM_URL, whatsappLink } from "@/lib/api";
 
 export default function Footer() {
   const year = new Date().getFullYear();
-
   return (
-    <footer className="bg-card border-t border-border py-12">
-      <div className="container mx-auto px-4 md:px-6">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="text-center md:text-left">
-            <a href="#inicio" className="font-display text-4xl text-primary block mb-2" data-testid="link-footer-logo">
-              Mix Club
+    <footer className="relative bg-[#080808] border-t border-primary/15 overflow-hidden">
+      <div className="absolute -right-24 -bottom-24 opacity-[0.04] pointer-events-none">
+        <LogoMark size={460} />
+      </div>
+      <div className="relative container mx-auto px-4 md:px-6 py-16">
+        <div className="grid md:grid-cols-3 gap-12 items-start">
+          <div>
+            <a href="#inicio" data-testid="link-footer-logo">
+              <Logo size={46} showTagline />
             </a>
-            <p className="text-foreground/40 text-xs uppercase tracking-widest">
-              Goiânia, GO — 18+
+            <p className="text-foreground/40 text-sm mt-6 max-w-xs leading-relaxed">
+              Balada liberal para casais e solteiros. Luxo, segurança e discrição em Aparecida de Goiânia.
             </p>
           </div>
 
-          <div className="flex flex-col items-center gap-4">
-            <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2">
-              {["Início", "Sobre", "Fotos", "Preços", "Festas", "Equipe", "Contato"].map((item) => (
-                <a
-                  key={item}
-                  href={`#${item.toLowerCase().replace(/í/g,"i").replace(/ç/g,"c").replace(/ã/g,"a").replace(/é/g,"e").replace(/ó/g,"o")}`}
-                  className="text-foreground/40 hover:text-primary text-xs uppercase tracking-widest transition-colors"
-                >
-                  {item}
-                </a>
-              ))}
-              <a href="/admin" className="text-foreground/20 hover:text-primary text-xs uppercase tracking-widest transition-colors">Admin</a>
-            </nav>
-          </div>
+          <nav className="grid grid-cols-2 gap-x-8 gap-y-3 text-[11px] uppercase tracking-[0.3em]">
+            {[
+              ["A Casa", "#sobre"],
+              ["Ambientes", "#ambientes"],
+              ["Fotos", "#fotos"],
+              ["Ingressos", "#ingressos"],
+              ["Festas", "#festas"],
+              ["Primeira vez?", "#primeira-vez"],
+              ["Contato", "#contato"],
+            ].map(([label, href]) => (
+              <a key={href} href={href} className="text-foreground/45 hover:text-primary transition-colors">
+                {label}
+              </a>
+            ))}
+            <Link href="/ingressos" className="text-primary hover:text-foreground transition-colors">
+              Comprar ingresso
+            </Link>
+          </nav>
 
-          <div className="flex items-center gap-3">
-            <a href="#" aria-label="Instagram" className="w-9 h-9 border border-border hover:border-primary flex items-center justify-center text-foreground/40 hover:text-primary transition-all duration-200" data-testid="link-footer-instagram">
-              <FaInstagram size={16} />
-            </a>
-            <a href="#" aria-label="Facebook" className="w-9 h-9 border border-border hover:border-primary flex items-center justify-center text-foreground/40 hover:text-primary transition-all duration-200" data-testid="link-footer-facebook">
-              <FaFacebook size={16} />
-            </a>
-            <a href="#" aria-label="YouTube" className="w-9 h-9 border border-border hover:border-primary flex items-center justify-center text-foreground/40 hover:text-primary transition-all duration-200" data-testid="link-footer-youtube">
-              <FaYoutube size={16} />
-            </a>
-            <a
-              href="https://wa.me/5562991597134"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="WhatsApp"
-              className="w-9 h-9 border border-border hover:border-green-500 flex items-center justify-center text-foreground/40 hover:text-green-500 transition-all duration-200"
-              data-testid="link-footer-whatsapp"
-            >
-              <FaWhatsapp size={16} />
-            </a>
+          <div className="md:text-right">
+            <p className="text-[10px] uppercase tracking-[0.35em] text-foreground/35 mb-4">Siga e fale com a gente</p>
+            <div className="flex md:justify-end gap-3">
+              {INSTAGRAM_URL && (<a
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                className="w-11 h-11 border border-white/10 hover:border-primary flex items-center justify-center text-foreground/50 hover:text-primary transition-colors"
+                data-testid="link-footer-instagram"
+              >
+                <FaInstagram size={18} />
+              </a>)}
+              <a
+                href={whatsappLink("Olá!")}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp"
+                className="w-11 h-11 border border-white/10 hover:border-[#25D366] flex items-center justify-center text-foreground/50 hover:text-[#25D366] transition-colors"
+                data-testid="link-footer-whatsapp"
+              >
+                <FaWhatsapp size={18} />
+              </a>
+            </div>
           </div>
         </div>
 
-        <div className="mt-10 pt-6 border-t border-border/50 text-center">
-          <p className="text-foreground/25 text-xs uppercase tracking-widest">
-            &copy; {year} Mix Club. Todos os direitos reservados. Proibido para menores de 18 anos.
-          </p>
+        <div className="mt-14 pt-6 border-t border-white/5 flex flex-col md:flex-row items-center justify-between gap-4 text-[10px] uppercase tracking-[0.3em] text-foreground/25">
+          <p>&copy; {year} Mix Club — Proibido para menores de 18 anos</p>
+          <div className="flex gap-6">
+            <Link href="/portaria" className="hover:text-primary transition-colors">Portaria</Link>
+            <Link href="/admin" className="hover:text-primary transition-colors">Equipe</Link>
+          </div>
         </div>
       </div>
     </footer>

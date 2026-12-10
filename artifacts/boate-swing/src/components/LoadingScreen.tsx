@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { LogoMark } from "@/components/brand/Logo";
 
 interface Props {
   onReady: () => void;
@@ -84,7 +85,10 @@ export default function LoadingScreen({ onReady }: Props) {
             transition={{ duration: 1, ease: "easeOut" }}
             className="text-center mb-16"
           >
-            <div className="text-[4rem] md:text-[6rem] font-display text-[#cba54e] leading-none tracking-wider drop-shadow-[0_0_40px_rgba(203,165,78,0.3)]">
+            <div className="flex justify-center mb-5">
+              <LogoMark size={110} animated className="drop-shadow-[0_0_30px_rgba(203,165,78,0.35)]" />
+            </div>
+            <div className="text-[4rem] md:text-[6rem] font-display text-gold-gradient leading-none tracking-wider pb-3">
               Mix Club
             </div>
             <div className="mt-3 flex items-center justify-center gap-3">
