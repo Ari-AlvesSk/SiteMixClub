@@ -1,0 +1,27 @@
+# Backend (API) da Mix Club no Render.
+# Render → New → Blueprint → escolha este repositório; ou use estes mesmos comandos
+# nas configurações do serviço já existente (Settings → Build & Deploy).
+services:
+  - type: web
+    name: sitemixclub
+    runtime: node
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: npm install -g pnpm@10.34.9 && pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build
+    startCommand: node --enable-source-maps artifacts/api-server/dist/index.mjs
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # Endereço do site no GitHub Pages (usado no QR Code e no retorno do pagamento)
+      - key: SITE_URL
+        value: https://ari-alvessk.github.io/SiteMixClub
+      # Segredo dos logins: o Render gera um valor aleatório
+      - key: SESSION_SECRET
+        generateValue: true
+      # Preencher no painel do Render (Environment) — nunca no repositório
+      - key: MONGODB_URL
+        sync: false

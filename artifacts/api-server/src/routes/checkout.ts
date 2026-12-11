@@ -136,9 +136,10 @@ router.post("/checkout", async (req, res): Promise<void> => {
     status: "pending",
     payment: { provider: "mercadopago", sandbox: isSandboxToken(s.mpAccessToken) },
     ip,
+    siteUrl: resolveSiteUrl(s, req),
   });
 
-  const siteUrl = resolveSiteUrl(s, req);
+  const siteUrl = order.siteUrl as string;
   const apiUrl = resolveApiUrl(s, req);
   const returnUrl = `${siteUrl}/ingresso/status?pedido=${order._id}&chave=${order.accessKey}`;
   const [first, ...rest] = name.split(" ");
@@ -212,7 +213,7 @@ router.get("/orders/:id", async (req, res): Promise<void> => {
     return;
   }
   const s = await getSettings();
-  const siteUrl = resolveSiteUrl(s, req);
+  const siteUrl = order.siteUrl || resolveSiteUrl(s, req);
 
   // Se ainda pendente, pergunta ao Mercado Pago (no máx. a cada 8 s)
   const last = order.payment?.lastSyncAt ? new Date(order.payment.lastSyncAt).getTime() : 0;
@@ -263,7 +264,7 @@ router.post("/orders/:id/resend", async (req, res): Promise<void> => {
     return;
   }
   const s = await getSettings();
-  const ok = await deliverTicket(order, resolveSiteUrl(s, req));
+  const ok = await deliverTicket(order, order.siteUrl || resolveSiteUrl(s, req));
   if (!ok) {
     res.status(502).json({ error: "Não foi possível enviar o e-mail agora. Seu ingresso continua válido nesta página." });
     return;

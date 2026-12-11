@@ -28,15 +28,46 @@ O QR Code contém um link `https://SEU-SITE/portaria?t=...` com um código secre
 comum do celular, o link abre a portaria e valida na hora (pede login da equipe). A leitura é atômica: mesmo com dois
 celulares lendo ao mesmo tempo, só uma entrada é liberada.
 
-## Publicação
+## Publicação (GitHub Pages + Render)
 
-- **API (Render)**: publicar esta branch/merge normalmente. Variáveis já usadas: `MONGODB_URL`, `PORT`.
-  Opcionais (podem ficar só no painel): `MP_ACCESS_TOKEN`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SITE_URL`,
-  `PUBLIC_API_URL`, `SESSION_SECRET`.
-- **Site (KingHost)**: gerar o build e enviar o conteúdo de `artifacts/boate-swing/dist/public/` (inclui o `.htaccess`
-  que faz `/ingressos`, `/portaria` e `/admin` funcionarem). O site precisa estar em **HTTPS** para a câmera da portaria abrir.
-- Publique a API **antes** do site novo.
-- No painel → Financeiro → Mercado Pago → **Endereços**, confira a URL do site (usada no QR e no retorno do pagamento).
+| Parte | Onde fica | Como atualiza |
+|---|---|---|
+| **Site** | GitHub Pages — <https://ari-alvessk.github.io/SiteMixClub/> | Automático: todo push no `main` que mexe no site roda o workflow `.github/workflows/site-github-pages.yml`. |
+| **API** | Render — <https://sitemixclub.onrender.com> | Automático pelo Render a cada push no `main` (configuração em `render.yaml`). |
+
+Painel admin: <https://ari-alvessk.github.io/SiteMixClub/admin> · Portaria: <https://ari-alvessk.github.io/SiteMixClub/portaria>
+
+### Configurar o Render (uma vez)
+
+No serviço `sitemixclub` (ou crie um novo em **New → Blueprint** apontando para este repositório, que lê o `render.yaml`):
+
+1. **Resume** o serviço (hoje ele está suspenso).
+2. **Settings → Build & Deploy**
+   - Branch: `main`
+   - Build Command: `npm install -g pnpm@10.34.9 && pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build`
+   - Start Command: `node --enable-source-maps artifacts/api-server/dist/index.mjs`
+   - Health Check Path: `/api/healthz`
+3. **Environment**
+   - `MONGODB_URL` = endereço do MongoDB Atlas (**com a senha nova**, veja abaixo)
+   - `SITE_URL` = `https://ari-alvessk.github.io/SiteMixClub`
+   - `NODE_VERSION` = `24`
+   - `SESSION_SECRET` = um texto aleatório longo (o Blueprint gera sozinho)
+4. Opcionais (também dá para preencher no painel admin): `MP_ACCESS_TOKEN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`.
+
+### Trocar a senha do MongoDB (urgente)
+
+O repositório é **público** e a senha do banco estava no arquivo `.replit` (e continua no histórico do Git).
+No MongoDB Atlas → **Database Access** → usuário `sitemixdb` → **Edit** → nova senha. Depois atualize o
+`MONGODB_URL` no Render. Em **Network Access**, libere o acesso do Render (ou `0.0.0.0/0`).
+
+### Observações
+
+- Fotos enviadas pelo painel agora ficam guardadas no banco (o disco do Render é apagado a cada deploy).
+  Fotos antigas que estavam no disco do Render precisam ser enviadas de novo.
+- O plano gratuito do Render “dorme” após alguns minutos sem uso; a primeira visita pode levar até ~1 minuto.
+  O Mercado Pago repete o aviso de pagamento se o servidor estiver dormindo, e a página do ingresso também confere sozinha.
+- Para usar um domínio próprio no futuro: GitHub → Settings → Pages → Custom domain, e troque `SITE_URL` no Render
+  e o `BASE_PATH` no workflow para `/`.
 
 ## Segurança aplicada
 

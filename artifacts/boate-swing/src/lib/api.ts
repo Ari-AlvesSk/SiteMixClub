@@ -4,6 +4,9 @@ export const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefine
 export const ADMIN_TOKEN_KEY = "mix_admin_token";
 export const PORTARIA_TOKEN_KEY = "mix_portaria_token";
 
+/** Endereço público deste site, ex.: https://ari-alvessk.github.io/SiteMixClub */
+export const SITE_BASE = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/+$/, "");
+
 export class ApiError extends Error {
   constructor(message: string, public status: number, public data?: any) {
     super(message);
@@ -17,6 +20,7 @@ export async function api<T = any>(
   const res = await fetch(`${API_BASE}/api${path}`, {
     method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
     headers: {
+      "X-Site-Base": SITE_BASE,
       ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}),
     },

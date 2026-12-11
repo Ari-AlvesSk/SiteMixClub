@@ -157,6 +157,7 @@ const orderSchema = new mongoose.Schema(
     cancelledAt: { type: Date, default: null },
     cancelledBy: { type: String, default: null },
     ip: { type: String, default: null },
+    siteUrl: { type: String, default: null }, // endereço do site no momento da compra (QR e links)
   },
   { timestamps: true }
 );
@@ -168,5 +169,16 @@ export const Admin = mongoose.models.Admin || mongoose.model("Admin", adminSchem
 export const Ticket = mongoose.models.Ticket || mongoose.model("Ticket", ticketSchema);
 export const EventConfig = mongoose.models.EventConfig || mongoose.model("EventConfig", eventConfigSchema);
 export const GalleryImage = mongoose.models.GalleryImage || mongoose.model("GalleryImage", galleryImageSchema);
+// ─── Imagens enviadas pelo painel (no banco: o disco do Render é apagado a cada reinício) ──
+const uploadSchema = new mongoose.Schema(
+  {
+    data: { type: Buffer, required: true },
+    mimeType: { type: String, required: true },
+    size: { type: Number, required: true },
+  },
+  { timestamps: true }
+);
+
+export const Upload = mongoose.models.Upload || mongoose.model("Upload", uploadSchema);
 export const Setting = mongoose.models.Setting || mongoose.model("Setting", settingSchema);
 export const Order = mongoose.models.Order || mongoose.model("Order", orderSchema);

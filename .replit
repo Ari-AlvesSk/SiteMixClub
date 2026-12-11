@@ -78,4 +78,4 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.shared]
-MONGODB_URL = "mongodb+srv://sitemixdb:mix2024@cluster0.8f4ec1q.mongodb.net/?appName=Cluster0"
+# MONGODB_URL foi removido daqui (repositório público). Configure como Secret no Replit e como variável no Render.

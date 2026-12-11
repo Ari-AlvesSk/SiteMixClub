@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import {
   useListPosts,
   useCreatePost,
@@ -691,7 +691,7 @@ export default function AdminPanel() {
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
         <div className="w-full max-w-md">
           <div className="text-center mb-10">
-            <a href="/" className="inline-block mb-3"><Logo size={56} /></a>
+            <Link href="/" className="inline-block mb-3"><Logo size={56} /></Link>
             <div className="flex items-center justify-center gap-2 text-foreground/40 text-xs uppercase tracking-widest">
               <Lock size={12} />
               Acesso Restrito — Equipe
@@ -790,7 +790,7 @@ export default function AdminPanel() {
     <div className="min-h-screen bg-background">
       <header className="bg-card border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 z-50">
         <div className="flex items-center gap-4">
-          <a href="/"><Logo size={34} /></a>
+          <Link href="/"><Logo size={34} /></Link>
           <span className="text-foreground/30 text-xs uppercase tracking-widest hidden sm:block">Painel Admin</span>
         </div>
         <div className="flex items-center gap-4">

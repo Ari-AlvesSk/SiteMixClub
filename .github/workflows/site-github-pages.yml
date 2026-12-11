@@ -1,0 +1,71 @@
+# Publica o site (artifacts/boate-swing) no GitHub Pages a cada push no main.
+# Endereço: https://ari-alvessk.github.io/SiteMixClub/
+name: Publicar site no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "artifacts/boate-swing/**"
+      - "lib/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/site-github-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Gerar o site
+        working-directory: artifacts/boate-swing
+        env:
+          NODE_ENV: production
+          PORT: "5000"
+          # Caminho do site no GitHub Pages (https://usuario.github.io/NOME-DO-REPOSITORIO/)
+          BASE_PATH: /${{ github.event.repository.name }}/
+          # Endereço da API no Render (pode trocar em Settings → Secrets and variables → Actions → Variables)
+          VITE_API_BASE_URL: ${{ vars.API_URL || 'https://sitemixclub.onrender.com' }}
+        run: pnpm exec vite build --config vite.config.ts
+
+      - name: Ajustes para o GitHub Pages
+        working-directory: artifacts/boate-swing/dist/public
+        run: |
+          # Abre /admin, /ingressos, /portaria etc. direto pelo link
+          cp index.html 404.html
+          touch .nojekyll
+          rm -f .htaccess
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: artifacts/boate-swing/dist/public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
