@@ -33,7 +33,7 @@ celulares lendo ao mesmo tempo, só uma entrada é liberada.
 | Parte | Onde fica | Como atualiza |
 |---|---|---|
 | **Site** | GitHub Pages — <https://ari-alvessk.github.io/SiteMixClub/> | Automático: todo push no `main` que mexe no site roda o workflow `.github/workflows/site-github-pages.yml`. |
-| **API** | Render — <https://sitemixclub.onrender.com> | Automático pelo Render a cada push no `main` (configuração em `render.yaml`). |
+| **API** | Render — <https://sitemixclub-ofgk.onrender.com> | Automático pelo Render a cada push no `main` (configuração em `render.yaml`). |
 
 Painel admin: <https://ari-alvessk.github.io/SiteMixClub/admin> · Portaria: <https://ari-alvessk.github.io/SiteMixClub/portaria>
 

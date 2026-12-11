@@ -240,7 +240,7 @@ export function MercadoPagoSettings() {
             <input value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} className="mix-input text-sm" placeholder="https://www.seusite.com.br" />
           </Field>
           <Field label="URL da API (servidor)" hint={`Em uso: ${s.effectiveApiUrl || "—"}`}>
-            <input value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} className="mix-input text-sm" placeholder="https://sitemixclub.onrender.com" />
+            <input value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} className="mix-input text-sm" placeholder="https://sitemixclub-ofgk.onrender.com" />
           </Field>
           <div className="md:col-span-2">
             <Field label="URL de notificação (webhook) — copie para o Mercado Pago">

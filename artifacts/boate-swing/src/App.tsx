@@ -24,13 +24,15 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
 });
 
-const RENDER_KEEPALIVE_URL = "https://sitemixclub.onrender.com/";
+// Mantém a API do Render acordada enquanto o site está aberto (mesmo endereço usado nas chamadas)
+const API_BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
 const KEEPALIVE_INTERVAL_MS = 10 * 60 * 1000;
 
 function useKeepAlive() {
   useEffect(() => {
+    if (!API_BASE_URL) return;
     const ping = () => {
-      fetch(RENDER_KEEPALIVE_URL, { method: "GET", mode: "no-cors" }).catch(() => {});
+      fetch(`${API_BASE_URL}/api/healthz`, { method: "GET", mode: "no-cors" }).catch(() => {});
     };
     ping();
     const id = setInterval(ping, KEEPALIVE_INTERVAL_MS);

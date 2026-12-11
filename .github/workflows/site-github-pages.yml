@@ -45,7 +45,7 @@ jobs:
           # Caminho do site no GitHub Pages (https://usuario.github.io/NOME-DO-REPOSITORIO/)
           BASE_PATH: /${{ github.event.repository.name }}/
           # Endereço da API no Render (pode trocar em Settings → Secrets and variables → Actions → Variables)
-          VITE_API_BASE_URL: ${{ vars.API_URL || 'https://sitemixclub.onrender.com' }}
+          VITE_API_BASE_URL: ${{ vars.API_URL || 'https://sitemixclub-ofgk.onrender.com' }}
         run: pnpm exec vite build --config vite.config.ts
 
       - name: Ajustes para o GitHub Pages
