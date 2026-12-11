@@ -44,7 +44,7 @@ No serviço `sitemixclub` (ou crie um novo em **New → Blueprint** apontando pa
 1. **Resume** o serviço (hoje ele está suspenso).
 2. **Settings → Build & Deploy**
    - Branch: `main`
-   - Build Command: `npm install -g pnpm@10.34.9 && pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build`
+   - Build Command: `npx --yes pnpm@10.34.9 install --frozen-lockfile && npx --yes pnpm@10.34.9 --filter @workspace/api-server run build`
    - Start Command: `node --enable-source-maps artifacts/api-server/dist/index.mjs`
    - Health Check Path: `/api/healthz`
 3. **Environment**
