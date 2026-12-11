@@ -1,11 +1,25 @@
 import nodemailer from "nodemailer";
 import QRCode from "qrcode";
-import { getSettings, resolveSiteUrl, type AppSettings } from "./settings";
+import { getSettings, resolveApiUrl, resolveSiteUrl, type AppSettings } from "./settings";
 import { escapeHtml, formatCpf, formatDateBr } from "./validation";
 import { logger } from "./logger";
 
+// BREVO_API_BASE só serve para testes locais com um servidor simulado
+const BREVO_API = process.env.BREVO_API_BASE || "https://api.brevo.com";
+
+/** Provedor em uso: "brevo" (API HTTPS) ou "smtp". */
+export function mailProvider(s: AppSettings): "brevo" | "smtp" {
+  if (s.mailProvider === "brevo" || s.mailProvider === "smtp") return s.mailProvider;
+  return s.brevoApiKey ? "brevo" : "smtp";
+}
+
 export function smtpConfigured(s: AppSettings) {
   return !!(s.smtpHost && s.smtpUser && s.smtpPass);
+}
+
+/** Há e-mail configurado para enviar ingressos? */
+export function emailConfigured(s: AppSettings) {
+  return mailProvider(s) === "brevo" ? !!(s.brevoApiKey && s.mailFromEmail) : smtpConfigured(s);
 }
 
 function transport(s: AppSettings) {
@@ -23,6 +37,63 @@ function transport(s: AppSettings) {
 function fromHeader(s: AppSettings) {
   const email = s.mailFromEmail || s.smtpUser;
   return `"${(s.mailFromName || "Mix Club").replace(/"/g, "")}" <${email}>`;
+}
+
+interface OutgoingMail {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  attachments?: { filename: string; content: Buffer; cid?: string }[];
+}
+
+/** Envia pela API HTTPS da Brevo (porta 443 — não é bloqueada pelo Render). */
+async function sendViaBrevo(s: AppSettings, mail: OutgoingMail) {
+  const res = await fetch(`${BREVO_API}/v3/smtp/email`, {
+    method: "POST",
+    headers: { "api-key": s.brevoApiKey, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: s.mailFromName || "Mix Club", email: s.mailFromEmail },
+      to: [{ email: mail.to }],
+      subject: mail.subject,
+      htmlContent: mail.html,
+      textContent: mail.text,
+      ...(mail.attachments?.length
+        ? { attachment: mail.attachments.filter((a) => !a.cid).map((a) => ({ name: a.filename, content: a.content.toString("base64") })) }
+        : {}),
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const body: any = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = String(body?.message || `erro ${res.status}`);
+    if (res.status === 401 && /ip/i.test(msg)) {
+      throw new Error(`Brevo bloqueou o IP do servidor. Na Brevo: Segurança → IPs autorizados → desative o bloqueio. (${msg})`);
+    }
+    if (res.status === 401) throw new Error(`Chave de API da Brevo inválida. (${msg})`);
+    if (/sender/i.test(msg)) throw new Error(`Remetente não validado na Brevo: confirme ${s.mailFromEmail} em Remetentes. (${msg})`);
+    throw new Error(`Brevo: ${msg}`);
+  }
+  return String(body?.messageId ?? "");
+}
+
+async function sendViaSmtp(s: AppSettings, mail: OutgoingMail) {
+  try {
+    const info = await transport(s).sendMail({ from: fromHeader(s), ...mail });
+    return info.messageId;
+  } catch (err: any) {
+    const m = String(err?.message ?? err);
+    if (/timeout|ETIMEDOUT|ECONNREFUSED|ENETUNREACH/i.test(m)) {
+      throw new Error(
+        `${m}. O servidor não conseguiu se conectar ao SMTP — o Render gratuito bloqueia essas portas. Use a opção “Brevo (API)”.`
+      );
+    }
+    throw err;
+  }
+}
+
+async function deliverMail(s: AppSettings, mail: OutgoingMail) {
+  return mailProvider(s) === "brevo" ? sendViaBrevo(s, mail) : sendViaSmtp(s, mail);
 }
 
 export function formatEventDate(iso: string | null | undefined) {
@@ -65,7 +136,7 @@ function row(label: string, value: string) {
   </tr>`;
 }
 
-export function renderTicketEmail(order: any, opts: { statusUrl: string }) {
+export function renderTicketEmail(order: any, opts: { statusUrl: string; qrSrc?: string }) {
   const b = order.buyer ?? {};
   const eventDate = formatEventDate(order.eventDate);
   const html = `<!DOCTYPE html>
@@ -86,7 +157,7 @@ export function renderTicketEmail(order: any, opts: { statusUrl: string }) {
     </td></tr>
     <tr><td style="padding:26px 32px 6px;text-align:center;">
       <div style="display:inline-block;background:#ffffff;padding:12px;border:3px solid #CBA54E;">
-        <img src="cid:qrcode-ingresso" width="240" height="240" alt="QR Code do ingresso" style="display:block;width:240px;height:240px;">
+        <img src="${escapeHtml(opts.qrSrc ?? "cid:qrcode-ingresso")}" width="240" height="240" alt="QR Code do ingresso" style="display:block;width:240px;height:240px;">
       </div>
       <div style="color:#8f8f8f;font-size:11px;margin-top:12px;letter-spacing:1px;">Apresente este QR Code na entrada junto com um documento com foto.</div>
     </td></tr>
@@ -134,17 +205,24 @@ export function renderTicketEmail(order: any, opts: { statusUrl: string }) {
   return { html, text };
 }
 
-/** Envia o ingresso por e-mail. Lança erro se o SMTP não estiver configurado ou falhar. */
+/** Endereço público da imagem do QR (usado quando o provedor não aceita imagem embutida). */
+export function ticketQrImageUrl(apiUrl: string, order: any) {
+  return `${apiUrl}/api/orders/${order._id}/qr.png?key=${encodeURIComponent(order.accessKey)}`;
+}
+
+/** Envia o ingresso por e-mail. Lança erro se o e-mail não estiver configurado ou falhar. */
 export async function sendTicketEmail(order: any, siteUrlHint?: string) {
   const s = await getSettings();
-  if (!smtpConfigured(s)) throw new Error("E-mail (SMTP) não configurado no painel");
+  if (!emailConfigured(s)) throw new Error("E-mail não configurado no painel");
   // Prioridade: configuração do painel → endereço salvo no pedido → dica da requisição
   const siteUrl = s.siteUrl ? resolveSiteUrl(s) : order.siteUrl || siteUrlHint || resolveSiteUrl(s);
   const qr = await ticketQrPng(ticketQrUrl(siteUrl, order.ticketToken));
   const statusUrl = `${siteUrl}/ingresso/status?pedido=${order._id}&chave=${order.accessKey}`;
-  const { html, text } = renderTicketEmail(order, { statusUrl });
-  const info = await transport(s).sendMail({
-    from: fromHeader(s),
+  const provider = mailProvider(s);
+  const apiUrl = s.apiUrl ? resolveApiUrl(s) : order.apiUrl || resolveApiUrl(s);
+  const qrSrc = provider === "brevo" && apiUrl ? ticketQrImageUrl(apiUrl, order) : "cid:qrcode-ingresso";
+  const { html, text } = renderTicketEmail(order, { statusUrl, qrSrc });
+  const messageId = await deliverMail(s, {
     to: order.buyer.email,
     subject: `Seu ingresso Mix Club — ${order.code}`,
     html,
@@ -152,16 +230,21 @@ export async function sendTicketEmail(order: any, siteUrlHint?: string) {
     attachments: [
       { filename: "qrcode.png", content: qr, cid: "qrcode-ingresso" },
       { filename: `ingresso-${order.code}.png`, content: qr },
-    ],
+    ].filter((a) => provider === "smtp" || !a.cid),
   });
-  logger.info({ orderId: String(order._id), messageId: info.messageId }, "Ingresso enviado por e-mail");
+  logger.info({ orderId: String(order._id), messageId, provider }, "Ingresso enviado por e-mail");
 }
 
 export async function sendTestEmail(to: string) {
   const s = await getSettings(true);
-  if (!smtpConfigured(s)) throw new Error("Preencha servidor, usuário e senha do e-mail primeiro");
-  await transport(s).sendMail({
-    from: fromHeader(s),
+  if (!emailConfigured(s)) {
+    throw new Error(
+      mailProvider(s) === "brevo"
+        ? "Preencha a chave de API da Brevo e o e-mail do remetente primeiro"
+        : "Preencha servidor, usuário e senha do e-mail primeiro"
+    );
+  }
+  await deliverMail(s, {
     to,
     subject: "Teste de e-mail — Mix Club",
     text: "Se você recebeu esta mensagem, o envio de ingressos por e-mail está funcionando.",

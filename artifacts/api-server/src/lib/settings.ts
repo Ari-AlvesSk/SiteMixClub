@@ -18,12 +18,15 @@ export interface AppSettings {
   smtpPass: string;
   mailFromName: string;
   mailFromEmail: string;
+  /** "brevo" = API HTTPS da Brevo (funciona no Render grátis) | "smtp" = servidor SMTP */
+  mailProvider: string;
+  brevoApiKey: string;
   siteUrl: string;
   apiUrl: string;
 }
 
 /** Campos que nunca voltam para o navegador (só “configurado” ou não). */
-export const SECRET_KEYS = ["mpAccessToken", "mpWebhookSecret", "smtpPass"] as const;
+export const SECRET_KEYS = ["mpAccessToken", "mpWebhookSecret", "smtpPass", "brevoApiKey"] as const;
 
 const ENV_MAP: Record<keyof AppSettings, string> = {
   mpAccessToken: "MP_ACCESS_TOKEN",
@@ -37,6 +40,8 @@ const ENV_MAP: Record<keyof AppSettings, string> = {
   smtpPass: "SMTP_PASS",
   mailFromName: "MAIL_FROM_NAME",
   mailFromEmail: "MAIL_FROM_EMAIL",
+  mailProvider: "MAIL_PROVIDER",
+  brevoApiKey: "BREVO_API_KEY",
   siteUrl: "SITE_URL",
   apiUrl: "PUBLIC_API_URL",
 };
@@ -53,6 +58,8 @@ const DEFAULTS: AppSettings = {
   smtpPass: "",
   mailFromName: "Mix Club",
   mailFromEmail: "",
+  mailProvider: "",
+  brevoApiKey: "",
   siteUrl: "",
   apiUrl: "",
 };
@@ -123,6 +130,9 @@ export function publicSettings(s: AppSettings) {
     smtpPassSet: !!s.smtpPass,
     mailFromName: s.mailFromName,
     mailFromEmail: s.mailFromEmail,
+    mailProvider: s.mailProvider || (s.brevoApiKey ? "brevo" : "smtp"),
+    brevoApiKeySet: !!s.brevoApiKey,
+    brevoApiKeyHint: mask(s.brevoApiKey),
     siteUrl: s.siteUrl,
     apiUrl: s.apiUrl,
   };

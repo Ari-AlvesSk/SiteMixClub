@@ -9,9 +9,11 @@ Guia rápido do que foi criado e do que falta configurar.
    - Clique em **Salvar** e depois em **Testar conexão**.
    - Para testar sem cobrar ninguém, use primeiro as credenciais de teste (`TEST-...`).
 2. **Trocar a senha do admin** — no primeiro login com a senha antiga (`mix2024`) o painel obriga a trocar.
-3. **(Recomendado) E-mail que envia os ingressos** — Financeiro → **E-mail dos ingressos**. Sem isso o ingresso
-   continua funcionando (aparece na tela depois do pagamento, com QR para baixar), mas não chega por e-mail.
-   Com Gmail: servidor `smtp.gmail.com`, porta 465, e uma **senha de app** do Google.
+3. **(Recomendado) E-mail que envia os ingressos** — Financeiro → **E-mail dos ingressos** → **Brevo (API)**.
+   O Render gratuito bloqueia SMTP (Gmail, Outlook etc. dão "Connection timeout"), por isso o envio é pela API HTTPS
+   da Brevo (grátis até 300 e-mails/dia): crie a conta em brevo.com, confirme o remetente em *Senders* e cole a
+   **chave de API** (`xkeysib-...`). Sem e-mail configurado o ingresso continua funcionando (aparece na tela depois
+   do pagamento, com QR para baixar).
 4. **Criar os usuários da portaria** — Painel → **Equipe** → Novo usuário (acesso "Portaria").
 
 ## Como funciona
@@ -52,7 +54,7 @@ No serviço `sitemixclub` (ou crie um novo em **New → Blueprint** apontando pa
    - `SITE_URL` = `https://ari-alvessk.github.io/SiteMixClub`
    - `NODE_VERSION` = `24`
    - `SESSION_SECRET` = um texto aleatório longo (o Blueprint gera sozinho)
-4. Opcionais (também dá para preencher no painel admin): `MP_ACCESS_TOKEN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`.
+4. Opcionais (também dá para preencher no painel admin): `MP_ACCESS_TOKEN`, `BREVO_API_KEY`, `MAIL_FROM_EMAIL`.
 
 ### Trocar a senha do MongoDB (urgente)
 

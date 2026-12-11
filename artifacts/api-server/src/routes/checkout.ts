@@ -3,7 +3,7 @@ import { Router, type IRouter } from "express";
 import { EventConfig, Order, Ticket, connectMongo } from "../lib/mongo";
 import { getSettings, resolveApiUrl, resolveSiteUrl } from "../lib/settings";
 import { createPreference, isSandboxToken, MercadoPagoError } from "../lib/mercadopago";
-import { smtpConfigured, ticketQrDataUrl, ticketQrUrl } from "../lib/mailer";
+import { emailConfigured, ticketQrDataUrl, ticketQrPng, ticketQrUrl } from "../lib/mailer";
 import { deliverTicket, newOrderCode, newSecret, statusLabel, syncOrderWithMercadoPago } from "../lib/orders";
 import { clientIp, rateLimit } from "../lib/auth";
 import { ensureTicketsExist } from "./tickets";
@@ -137,6 +137,7 @@ router.post("/checkout", async (req, res): Promise<void> => {
     payment: { provider: "mercadopago", sandbox: isSandboxToken(s.mpAccessToken) },
     ip,
     siteUrl: resolveSiteUrl(s, req),
+    apiUrl: resolveApiUrl(s, req),
   });
 
   const siteUrl = order.siteUrl as string;
@@ -246,10 +247,25 @@ router.get("/orders/:id", async (req, res): Promise<void> => {
       email: order.buyer.email,
     },
     emailSent: !!order.emailSentAt,
-    emailConfigured: smtpConfigured(s),
+    emailConfigured: emailConfigured(s),
     usedAt: order.usedAt,
     qrDataUrl: paid ? await ticketQrDataUrl(ticketQrUrl(siteUrl, order.ticketToken)) : null,
   });
+});
+
+/** Imagem do QR Code (usada no e-mail enviado pela Brevo). Só abre com a chave do pedido. */
+router.get("/orders/:id/qr.png", async (req, res): Promise<void> => {
+  const order = await loadOrderForBuyer(req.params.id, String(req.query.key ?? ""));
+  if (!order || order.status !== "paid") {
+    res.sendStatus(404);
+    return;
+  }
+  const s = await getSettings();
+  const siteUrl = s.siteUrl ? resolveSiteUrl(s, req) : order.siteUrl || resolveSiteUrl(s, req);
+  const png = await ticketQrPng(ticketQrUrl(siteUrl, order.ticketToken));
+  res.setHeader("Content-Type", "image/png");
+  res.setHeader("Cache-Control", "private, max-age=86400");
+  res.send(png);
 });
 
 /** Reenvia o ingresso para o e-mail do comprador. */

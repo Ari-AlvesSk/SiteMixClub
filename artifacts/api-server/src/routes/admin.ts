@@ -255,6 +255,16 @@ router.put("/admin/settings", async (req, res): Promise<void> => {
   if (b.mpWebhookSecretClear === true) patch.mpWebhookSecret = "";
   if (str(b.smtpPass)) patch.smtpPass = str(b.smtpPass);
   if (b.smtpPassClear === true) patch.smtpPass = "";
+  if (str(b.brevoApiKey)) {
+    const k = str(b.brevoApiKey)!;
+    if (!/^xkeysib-[\w-]{20,}$/.test(k)) {
+      res.status(400).json({ error: "A chave de API da Brevo começa com xkeysib- (não use a chave SMTP, que começa com xsmtpsib-)" });
+      return;
+    }
+    patch.brevoApiKey = k;
+  }
+  if (b.brevoApiKeyClear === true) patch.brevoApiKey = "";
+  if (b.mailProvider === "brevo" || b.mailProvider === "smtp") patch.mailProvider = b.mailProvider;
 
   for (const key of ["mpPublicKey", "smtpHost", "smtpUser", "mailFromName", "mailFromEmail"] as const) {
     if (str(b[key]) !== undefined) patch[key] = str(b[key])!;

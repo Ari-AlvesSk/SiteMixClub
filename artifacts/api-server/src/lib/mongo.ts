@@ -158,6 +158,7 @@ const orderSchema = new mongoose.Schema(
     cancelledBy: { type: String, default: null },
     ip: { type: String, default: null },
     siteUrl: { type: String, default: null }, // endereço do site no momento da compra (QR e links)
+    apiUrl: { type: String, default: null }, // endereço desta API no momento da compra (imagem do QR no e-mail)
   },
   { timestamps: true }
 );

@@ -17,6 +17,9 @@ export interface PublicSettings {
   smtpPassSet: boolean;
   mailFromName: string;
   mailFromEmail: string;
+  mailProvider: "brevo" | "smtp";
+  brevoApiKeySet: boolean;
+  brevoApiKeyHint: string;
   siteUrl: string;
   apiUrl: string;
   effectiveApiUrl: string;
@@ -267,14 +270,17 @@ export function MercadoPagoSettings() {
   );
 }
 
-// ─── E-mail (SMTP) ──────────────────────────────────────────────────────────
+// ─── E-mail (Brevo API ou SMTP) ─────────────────────────────────────────────
 const PRESETS = [
-  { name: "Gmail", host: "smtp.gmail.com", port: 465, secure: true, tip: "Use uma “senha de app” do Google (Conta Google → Segurança → Verificação em duas etapas → Senhas de app)." },
-  { name: "Outlook / Hotmail", host: "smtp-mail.outlook.com", port: 587, secure: false, tip: "Use o e-mail e a senha da conta (ou senha de app, se tiver verificação em duas etapas)." },
+  { name: "Brevo SMTP", host: "smtp-relay.brevo.com", port: 2525, secure: false, tip: "Usuário = login SMTP da Brevo (…@smtp-brevo.com) e senha = chave SMTP (xsmtpsib-…). No Render grátis o SMTP costuma ser bloqueado: prefira a opção Brevo (API)." },
+  { name: "Gmail", host: "smtp.gmail.com", port: 465, secure: true, tip: "Use uma “senha de app” do Google. Atenção: o Render gratuito bloqueia as portas do Gmail (465/587)." },
+  { name: "Outlook / Hotmail", host: "smtp-mail.outlook.com", port: 587, secure: false, tip: "Use o e-mail e a senha da conta (ou senha de app). Atenção: o Render gratuito bloqueia a porta 587." },
 ];
 
 export function EmailSettings() {
   const { s, error, save } = useSettings();
+  const [provider, setProvider] = useState<"brevo" | "smtp">("brevo");
+  const [brevoKey, setBrevoKey] = useState("");
   const [host, setHost] = useState("");
   const [port, setPort] = useState(465);
   const [secure, setSecure] = useState(true);
@@ -289,6 +295,7 @@ export function EmailSettings() {
 
   useEffect(() => {
     if (!s) return;
+    setProvider(s.mailProvider);
     setHost(s.smtpHost);
     setPort(s.smtpPort || 465);
     setSecure(s.smtpSecure);
@@ -300,7 +307,8 @@ export function EmailSettings() {
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!s) return <Loader2 className="animate-spin text-primary" />;
 
-  const configured = !!(s.smtpHost && s.smtpUser && s.smtpPassSet);
+  const configured =
+    s.mailProvider === "brevo" ? !!(s.brevoApiKeySet && s.mailFromEmail) : !!(s.smtpHost && s.smtpUser && s.smtpPassSet);
 
   async function run(action: string, fn: () => Promise<string>) {
     setBusy(action);
@@ -314,6 +322,21 @@ export function EmailSettings() {
     }
   }
 
+  const saveAll = () =>
+    run("save", async () => {
+      const patch: Record<string, unknown> = { mailProvider: provider, mailFromName: fromName, mailFromEmail: fromEmail };
+      if (provider === "brevo") {
+        if (brevoKey.trim()) patch.brevoApiKey = brevoKey.trim();
+      } else {
+        Object.assign(patch, { smtpHost: host, smtpPort: port, smtpSecure: secure, smtpUser: user });
+        if (pass) patch.smtpPass = pass;
+      }
+      await save(patch);
+      setBrevoKey("");
+      setPass("");
+      return "Configuração de e-mail salva. Envie um teste para conferir.";
+    });
+
   return (
     <div className="space-y-6">
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
@@ -322,95 +345,144 @@ export function EmailSettings() {
           Sem o e-mail configurado o ingresso continua funcionando: ele aparece na tela logo após o pagamento (com QR Code para baixar). Configure abaixo para também enviar por e-mail.
         </Notice>
       )}
+
       <Card
-        title="Conta que envia os ingressos"
-        subtitle="Pode ser um Gmail da casa ou o e-mail do seu domínio. Os ingressos saem com o nome e e-mail de remetente definidos aqui."
+        title="Como enviar os ingressos"
         actions={
           <span className={`border px-3 py-1.5 text-[10px] uppercase tracking-widest ${configured ? "text-emerald-300 border-emerald-400/40" : "text-foreground/50 border-white/20"}`}>
-            {configured ? "Configurado" : "Não configurado"}
+            {configured ? `Configurado · ${s.mailProvider === "brevo" ? "Brevo (API)" : "SMTP"}` : "Não configurado"}
           </span>
         }
       >
-        <div className="flex flex-wrap gap-2 mb-6">
-          <span className="text-[10px] uppercase tracking-[0.3em] text-foreground/40 self-center mr-2">Atalhos:</span>
-          {PRESETS.map((p) => (
-            <Btn
-              key={p.name}
-              variant="ghost"
-              onClick={() => {
-                setHost(p.host);
-                setPort(p.port);
-                setSecure(p.secure);
-                setTip(p.tip);
-              }}
+        <div className="grid sm:grid-cols-2 gap-3">
+          {(
+            [
+              ["brevo", "Brevo (API) — recomendado", "Grátis até 300 e-mails/dia. Funciona no Render gratuito (usa HTTPS)."],
+              ["smtp", "Servidor SMTP", "Gmail, Outlook, e-mail do domínio… Bloqueado no Render gratuito."],
+            ] as const
+          ).map(([id, title, desc]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setProvider(id)}
+              className={`text-left p-5 border transition-colors ${provider === id ? "border-primary bg-primary/[0.08]" : "border-white/10 hover:border-white/30"}`}
+              aria-pressed={provider === id}
             >
-              {p.name}
-            </Btn>
+              <p className={`font-semibold ${provider === id ? "text-primary" : "text-foreground"}`}>{title}</p>
+              <p className="text-xs text-foreground/50 mt-1">{desc}</p>
+            </button>
           ))}
-        </div>
-        {tip && <div className="mb-6"><Notice kind="info">{tip}</Notice></div>}
-
-        <div className="grid md:grid-cols-[2fr_1fr_1fr] gap-5">
-          <Field label="Servidor SMTP">
-            <input value={host} onChange={(e) => setHost(e.target.value)} className="mix-input text-sm" placeholder="smtp.seuprovedor.com" />
-          </Field>
-          <Field label="Porta">
-            <input
-              type="number"
-              value={port}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                setPort(v);
-                if (v === 465) setSecure(true);
-                if (v === 587 || v === 25) setSecure(false);
-              }}
-              className="mix-input text-sm"
-            />
-          </Field>
-          <Field label="Conexão">
-            <select value={secure ? "ssl" : "tls"} onChange={(e) => setSecure(e.target.value === "ssl")} className="mix-input text-sm [color-scheme:dark]">
-              <option value="ssl">SSL (465)</option>
-              <option value="tls">STARTTLS (587)</option>
-            </select>
-          </Field>
-          <Field label="Usuário (e-mail de login)">
-            <input value={user} onChange={(e) => setUser(e.target.value)} className="mix-input text-sm" placeholder="ingressos@seudominio.com" autoComplete="off" />
-          </Field>
-          <div className="md:col-span-2">
-            <Field label="Senha" hint={s.smtpPassSet ? "Já configurada. Preencha só para trocar." : undefined}>
-              <SecretInput value={pass} onChange={setPass} placeholder={s.smtpPassSet ? "•••••••• (já configurada)" : "Senha ou senha de app"} />
-            </Field>
-          </div>
-          <Field label="Nome do remetente">
-            <input value={fromName} onChange={(e) => setFromName(e.target.value)} className="mix-input text-sm" placeholder="Mix Club" />
-          </Field>
-          <div className="md:col-span-2">
-            <Field label="E-mail do remetente" hint="Em branco = usa o usuário acima. No Gmail, precisa ser o mesmo e-mail.">
-              <input value={fromEmail} onChange={(e) => setFromEmail(e.target.value)} className="mix-input text-sm" placeholder="ingressos@seudominio.com" />
-            </Field>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-3 mt-6">
-          <Btn
-            variant="gold"
-            disabled={!!busy}
-            onClick={() =>
-              run("save", async () => {
-                const patch: Record<string, unknown> = { smtpHost: host, smtpPort: port, smtpSecure: secure, smtpUser: user, mailFromName: fromName, mailFromEmail: fromEmail };
-                if (pass) patch.smtpPass = pass;
-                await save(patch);
-                setPass("");
-                return "Configuração de e-mail salva. Envie um teste para conferir.";
-              })
-            }
-          >
-            {busy === "save" ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Salvar
-          </Btn>
         </div>
       </Card>
 
-      <Card title="Enviar e-mail de teste">
+      {provider === "brevo" ? (
+        <Card title="Brevo (API)" subtitle="Os ingressos saem pela API da Brevo, pela porta HTTPS que o Render não bloqueia.">
+          <div className="grid lg:grid-cols-[1.2fr_1fr] gap-8">
+            <div className="space-y-5">
+              <Field
+                label="Chave de API da Brevo"
+                hint={s.brevoApiKeySet ? `Chave atual: ${s.brevoApiKeyHint}. Preencha só para trocar.` : "Começa com xkeysib- (não é a chave SMTP)."}
+              >
+                <SecretInput value={brevoKey} onChange={setBrevoKey} placeholder={s.brevoApiKeySet ? "•••••••• (já configurada)" : "xkeysib-..."} />
+              </Field>
+              <Field label="Nome do remetente">
+                <input value={fromName} onChange={(e) => setFromName(e.target.value)} className="mix-input text-sm" placeholder="Mix Club" />
+              </Field>
+              <Field label="E-mail do remetente" hint="Precisa estar confirmado na Brevo (Remetentes).">
+                <input value={fromEmail} onChange={(e) => setFromEmail(e.target.value)} className="mix-input text-sm" placeholder="mixclubgynn@gmail.com" />
+              </Field>
+              <Btn variant="gold" disabled={!!busy} onClick={saveAll}>
+                {busy === "save" ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Salvar
+              </Btn>
+            </div>
+            <div className="border border-primary/20 bg-primary/[0.03] p-5 text-sm text-foreground/70 space-y-3">
+              <p className="text-[10px] uppercase tracking-[0.3em] text-primary">Passo a passo</p>
+              <ol className="list-decimal pl-5 space-y-2 leading-relaxed">
+                <li>
+                  Crie uma conta grátis em{" "}
+                  <a href="https://www.brevo.com" target="_blank" rel="noopener noreferrer" className="text-primary underline inline-flex items-center gap-1">
+                    brevo.com <ExternalLink size={11} />
+                  </a>
+                  .
+                </li>
+                <li>Em <b>Remetentes</b> (Senders), adicione o e-mail da casa e confirme pelo link que chega nele.</li>
+                <li>Em <b>SMTP & API → Chaves de API</b>, gere uma chave (começa com <code>xkeysib-</code>) e cole ao lado.</li>
+                <li>Clique em <b>Salvar</b> e envie um e-mail de teste aqui embaixo.</li>
+                <li className="text-foreground/50">Se aparecer erro de IP: na Brevo, <b>Segurança → IPs autorizados</b>, desative o bloqueio.</li>
+              </ol>
+            </div>
+          </div>
+        </Card>
+      ) : (
+        <Card title="Servidor SMTP" subtitle="Atenção: no plano gratuito do Render as portas de SMTP são bloqueadas e o envio dá “Connection timeout”.">
+          <div className="flex flex-wrap gap-2 mb-6">
+            <span className="text-[10px] uppercase tracking-[0.3em] text-foreground/40 self-center mr-2">Atalhos:</span>
+            {PRESETS.map((p) => (
+              <Btn
+                key={p.name}
+                variant="ghost"
+                onClick={() => {
+                  setHost(p.host);
+                  setPort(p.port);
+                  setSecure(p.secure);
+                  setTip(p.tip);
+                }}
+              >
+                {p.name}
+              </Btn>
+            ))}
+          </div>
+          {tip && <div className="mb-6"><Notice kind="info">{tip}</Notice></div>}
+
+          <div className="grid md:grid-cols-[2fr_1fr_1fr] gap-5">
+            <Field label="Servidor SMTP">
+              <input value={host} onChange={(e) => setHost(e.target.value)} className="mix-input text-sm" placeholder="smtp.seuprovedor.com" />
+            </Field>
+            <Field label="Porta">
+              <input
+                type="number"
+                value={port}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setPort(v);
+                  if (v === 465) setSecure(true);
+                  if (v === 587 || v === 25 || v === 2525) setSecure(false);
+                }}
+                className="mix-input text-sm"
+              />
+            </Field>
+            <Field label="Conexão">
+              <select value={secure ? "ssl" : "tls"} onChange={(e) => setSecure(e.target.value === "ssl")} className="mix-input text-sm [color-scheme:dark]">
+                <option value="ssl">SSL (465)</option>
+                <option value="tls">STARTTLS (587 / 2525)</option>
+              </select>
+            </Field>
+            <Field label="Usuário (login SMTP)">
+              <input value={user} onChange={(e) => setUser(e.target.value)} className="mix-input text-sm" placeholder="ingressos@seudominio.com" autoComplete="off" />
+            </Field>
+            <div className="md:col-span-2">
+              <Field label="Senha" hint={s.smtpPassSet ? "Já configurada. Preencha só para trocar." : undefined}>
+                <SecretInput value={pass} onChange={setPass} placeholder={s.smtpPassSet ? "•••••••• (já configurada)" : "Senha ou senha de app"} />
+              </Field>
+            </div>
+            <Field label="Nome do remetente">
+              <input value={fromName} onChange={(e) => setFromName(e.target.value)} className="mix-input text-sm" placeholder="Mix Club" />
+            </Field>
+            <div className="md:col-span-2">
+              <Field label="E-mail do remetente" hint="Em branco = usa o usuário acima. No Gmail, precisa ser o mesmo e-mail.">
+                <input value={fromEmail} onChange={(e) => setFromEmail(e.target.value)} className="mix-input text-sm" placeholder="ingressos@seudominio.com" />
+              </Field>
+            </div>
+          </div>
+          <div className="mt-6">
+            <Btn variant="gold" disabled={!!busy} onClick={saveAll}>
+              {busy === "save" ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Salvar
+            </Btn>
+          </div>
+        </Card>
+      )}
+
+      <Card title="Enviar e-mail de teste" subtitle="Usa a opção salva por último. Salve antes de testar.">
         <div className="flex flex-col sm:flex-row gap-3">
           <input value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="seu@email.com" className="mix-input text-sm" />
           <Btn
