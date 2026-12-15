@@ -26,12 +26,50 @@ if (!basePath) {
   );
 }
 
+/**
+ * Política de conteúdo (CSP): o navegador só executa os scripts do próprio site e só envia dados
+ * para a nossa API. Entra como <meta> porque o GitHub Pages não permite configurar cabeçalhos.
+ * Só no build: em desenvolvimento o Vite precisa de scripts embutidos.
+ */
+function contentSecurityPolicy() {
+  const api = (process.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+  return {
+    name: "mix-csp",
+    apply: "build" as const,
+    configResolved(config: { env: Record<string, string> }) {
+      if (!api && config.env.VITE_API_BASE_URL) process.env.MIX_CSP_API = config.env.VITE_API_BASE_URL;
+    },
+    transformIndexHtml() {
+      const apiOrigin = api || process.env.MIX_CSP_API ? new URL(api || process.env.MIX_CSP_API!).origin : "";
+      const policy = [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https:",
+        `connect-src 'self' ${apiOrigin}`.trim(),
+        "media-src 'self' blob:",
+        "frame-src https://www.google.com https://maps.google.com",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "upgrade-insecure-requests",
+      ].join("; ");
+      return [
+        { tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: policy }, injectTo: "head-prepend" as const },
+        { tag: "meta", attrs: { name: "referrer", content: "strict-origin-when-cross-origin" }, injectTo: "head-prepend" as const },
+      ];
+    },
+  };
+}
+
 export default defineConfig({
   base: basePath,
   plugins: [
     react(),
     tailwindcss(),
     runtimeErrorOverlay(),
+    contentSecurityPolicy(),
     ...(process.env.NODE_ENV !== "production" &&
     process.env.REPL_ID !== undefined
       ? [

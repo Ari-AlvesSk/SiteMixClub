@@ -30,7 +30,7 @@ function formatTicket(t: any) {
   };
 }
 
-router.get("/tickets", async (_req, res): Promise<void> => {
+router.get("/tickets", async (req, res): Promise<void> => {
   try {
     await ensureTicketsExist();
     const tickets = await Ticket.find().sort({ price: 1 });
@@ -40,7 +40,8 @@ router.get("/tickets", async (_req, res): Promise<void> => {
     }
     res.json(tickets.map(formatTicket));
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    req.log.error({ err: err?.message }, "Erro na consulta pública");
+    res.status(500).json({ error: "Erro interno. Tente novamente." });
   }
 });
 

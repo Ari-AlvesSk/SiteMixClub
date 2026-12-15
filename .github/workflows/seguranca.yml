@@ -1,0 +1,37 @@
+# Verificação de segurança: roda em cada pull request, a cada mudança no main e toda segunda-feira.
+# Se uma dependência tiver falha grave conhecida, ou o código não compilar, o GitHub avisa por e-mail.
+name: Segurança
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 11 * * 1" # segunda, 8h de Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seguranca-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Compila tudo
+        run: pnpm run typecheck && pnpm --filter @workspace/api-server run build
+      - name: Falhas conhecidas nas dependências
+        run: pnpm audit --audit-level=high

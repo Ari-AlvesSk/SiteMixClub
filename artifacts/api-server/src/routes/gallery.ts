@@ -23,14 +23,14 @@ router.post("/gallery", requireAdmin, async (req, res): Promise<void> => {
   await connectMongo();
 
   const { imageUrl, order } = req.body;
-  if (!imageUrl) {
-    res.status(400).json({ error: "imageUrl é obrigatório" });
+  if (typeof imageUrl !== "string" || !/^https?:\/\/[^\s"'<>]{4,1000}$/.test(imageUrl)) {
+    res.status(400).json({ error: "Endereço da imagem inválido" });
     return;
   }
 
   const image = await GalleryImage.create({
     imageUrl,
-    order: order ?? 0,
+    order: Number(order) || 0,
   });
 
   res.status(201).json(formatImage(image));

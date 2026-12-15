@@ -8,4 +8,24 @@ if (apiBase) {
   setBaseUrl(apiBase);
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+// Golpe do “site dentro de site” (clickjacking): se outro endereço abrir este site num quadro,
+// nada é exibido. O GitHub Pages não permite o cabeçalho que faria isso.
+const framedByOther = (() => {
+  if (window.top === window.self) return false;
+  try {
+    return window.top!.location.origin !== window.location.origin;
+  } catch {
+    return true;
+  }
+})();
+
+if (framedByOther) {
+  const link = document.createElement("a");
+  link.href = window.location.href;
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.textContent = "Abrir o site da Mix Club";
+  document.getElementById("root")!.replaceChildren(link);
+} else {
+  createRoot(document.getElementById("root")!).render(<App />);
+}

@@ -43,6 +43,15 @@ const adminSchema = new mongoose.Schema(
     displayName: { type: String, default: null },
     active: { type: Boolean, default: true },
     mustChangePassword: { type: Boolean, default: false },
+    // ─ proteção dos admins (a portaria não usa) ─
+    tokenVersion: { type: Number, default: 0 }, // aumenta para derrubar todas as sessões
+    mfaEnabled: { type: Boolean, default: false },
+    mfaSecret: { type: String, default: null }, // criptografado
+    mfaPendingSecret: { type: String, default: null },
+    mfaLastStep: { type: Number, default: 0 }, // impede reuso do mesmo código
+    mfaRecovery: { type: [String], default: [] }, // só os hashes
+    mfaFailCount: { type: Number, default: 0 },
+    mfaLockedUntil: { type: Date, default: null },
     lastLoginAt: { type: Date, default: null },
   },
   { timestamps: true }
@@ -180,6 +189,17 @@ const uploadSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// ─── Registro de segurança do painel (apagado sozinho após 180 dias) ────────
+const auditSchema = new mongoose.Schema({
+  at: { type: Date, default: () => new Date(), expires: 180 * 24 * 60 * 60 },
+  action: { type: String, required: true },
+  detail: { type: String, default: null },
+  user: { type: String, default: null },
+  ip: { type: String, default: null },
+  userAgent: { type: String, default: null },
+});
+
+export const AuditLog = mongoose.models.AuditLog || mongoose.model("AuditLog", auditSchema);
 export const Upload = mongoose.models.Upload || mongoose.model("Upload", uploadSchema);
 export const Setting = mongoose.models.Setting || mongoose.model("Setting", settingSchema);
 export const Order = mongoose.models.Order || mongoose.model("Order", orderSchema);

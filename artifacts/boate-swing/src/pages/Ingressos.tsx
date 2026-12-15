@@ -39,6 +39,7 @@ export default function Ingressos() {
   const [accept, setAccept] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<Fields, boolean>>>({});
   const [serverErrors, setServerErrors] = useState<Partial<Record<Fields, string>>>({});
+  const [trap, setTrap] = useState(""); // campo-isca: só robôs preenchem
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -79,7 +80,7 @@ export default function Ingressos() {
     setSubmitting(true);
     try {
       const res = await api<{ orderId: string; accessKey: string; initPoint: string }>("/checkout", {
-        body: { ticketId: ticket.id, name: name.trim(), cpf, birthDate: birthIso, email: email.trim(), phone, acceptTerms: true },
+        body: { ticketId: ticket.id, name: name.trim(), cpf, birthDate: birthIso, email: email.trim(), phone, acceptTerms: true, website: trap },
       });
       // Guarda o pedido para a pessoa conseguir voltar à página do ingresso
       try {
@@ -149,6 +150,9 @@ export default function Ingressos() {
         {data?.salesOpen && (
           <div className="grid lg:grid-cols-[1.25fr_1fr] gap-10 xl:gap-16 items-start">
             <form onSubmit={submit} noValidate className="space-y-10">
+              <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+                <input type="text" name="mix_ref_confirm" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} />
+              </div>
               {data.sandbox && (
                 <div className="border border-amber-500/40 bg-amber-500/10 text-amber-200 text-xs px-4 py-3">
                   Modo de teste do Mercado Pago ativo: nenhum valor real será cobrado.

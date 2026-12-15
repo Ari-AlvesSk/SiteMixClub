@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Loader2, UserPlus, KeyRound, Trash2, ScanLine, ShieldCheck, Power } from "lucide-react";
+import { Loader2, UserPlus, KeyRound, Trash2, ScanLine, ShieldCheck, Power, Smartphone, Wand2 } from "lucide-react";
 import { api, ApiError, adminToken, fmtDateTime } from "@/lib/api";
+import { strongEnough, suggestPassword } from "@/lib/password";
 import { Btn, Card, Field, Notice } from "./ui";
 
 interface StaffUser {
@@ -10,6 +11,7 @@ interface StaffUser {
   displayName: string | null;
   role: "admin" | "portaria";
   active: boolean;
+  mfaEnabled: boolean;
   lastLoginAt: string | null;
 }
 
@@ -18,6 +20,7 @@ export default function TeamTab({ currentUserId }: { currentUserId: string | nul
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [form, setForm] = useState({ username: "", displayName: "", password: "", role: "portaria" as "admin" | "portaria" });
   const [busy, setBusy] = useState(false);
+  const passwordOk = form.role === "admin" ? strongEnough(form.password, form.username) : form.password.length >= 8;
 
   const load = useCallback(() => {
     api<StaffUser[]>("/admin/users", { token: adminToken() })
@@ -43,7 +46,7 @@ export default function TeamTab({ currentUserId }: { currentUserId: string | nul
         <div>
           <h2 className="font-display text-4xl text-foreground">Equipe e portaria</h2>
           <p className="text-foreground/45 text-sm mt-1">
-            Usuários de <b>portaria</b> só conseguem ler QR Codes. Usuários <b>admin</b> acessam todo o painel.
+            Usuários de <b>portaria</b> só conseguem ler QR Codes. Usuários <b>admin</b> acessam todo o painel, com senha forte e verificação em duas etapas.
           </p>
         </div>
         <Link href="/portaria" className="inline-flex items-center gap-2 border border-primary/40 text-primary hover:bg-primary/10 px-4 py-2.5 text-[11px] uppercase tracking-[0.2em]">
@@ -70,7 +73,7 @@ export default function TeamTab({ currentUserId }: { currentUserId: string | nul
           <Field label="Nome que aparece">
             <input value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} className="mix-input text-sm" placeholder="João" />
           </Field>
-          <Field label="Senha (mín. 8)">
+          <Field label={form.role === "admin" ? "Senha (mín. 12, forte)" : "Senha (mín. 8)"}>
             <input value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} type="text" className="mix-input text-sm font-mono" autoComplete="new-password" />
           </Field>
           <Field label="Acesso">
@@ -79,10 +82,18 @@ export default function TeamTab({ currentUserId }: { currentUserId: string | nul
               <option value="admin">Admin</option>
             </select>
           </Field>
-          <Btn variant="gold" type="submit" disabled={busy || !form.username || form.password.length < 8} className="py-3.5">
+          <Btn variant="gold" type="submit" disabled={busy || !form.username || !passwordOk} className="py-3.5">
             {busy ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />} Criar
           </Btn>
         </form>
+        {form.role === "admin" && (
+          <p className="mt-4 text-xs text-foreground/50 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" onClick={() => setForm({ ...form, password: suggestPassword() })} className="text-primary inline-flex items-center gap-1.5 hover:underline">
+              <Wand2 size={12} /> Sugerir senha forte
+            </button>
+            12 caracteres ou mais, misturando letras maiúsculas, minúsculas, números ou símbolos. No primeiro acesso a pessoa ativa a segunda etapa no celular.
+          </p>
+        )}
       </Card>
 
       <Card title="Usuários">
@@ -102,23 +113,39 @@ export default function TeamTab({ currentUserId }: { currentUserId: string | nul
                       {u.id === currentUserId && <span className="ml-2 text-[10px] uppercase tracking-widest text-primary">você</span>}
                     </p>
                     <p className="text-[11px] text-foreground/40">
-                      {u.role === "admin" ? "Admin" : "Portaria"} · último acesso {fmtDateTime(u.lastLoginAt)}
+                      {u.role === "admin" ? `Admin · duas etapas ${u.mfaEnabled ? "ativadas" : "pendentes"}` : "Portaria"} · último acesso {fmtDateTime(u.lastLoginAt)}
                       {!u.active && " · desativado"}
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Btn
-                    variant="ghost"
-                    onClick={() => {
-                      const pwd = window.prompt(`Nova senha para ${u.username} (mínimo 8 caracteres):`);
-                      if (pwd) call(() => api(`/admin/users/${u.id}`, { method: "PATCH", token: adminToken(), body: { password: pwd } }), "Senha alterada.");
-                    }}
-                  >
-                    <KeyRound size={13} /> Senha
-                  </Btn>
                   {u.id !== currentUserId && (
                     <>
+                      <Btn
+                        variant="ghost"
+                        onClick={() => {
+                          const rule = u.role === "admin" ? "mínimo 12 caracteres, misturando maiúsculas, minúsculas, números ou símbolos" : "mínimo 8 caracteres";
+                          const pwd = window.prompt(`Nova senha para ${u.username} (${rule}):`, u.role === "admin" ? suggestPassword() : "");
+                          if (pwd)
+                            call(
+                              () => api(`/admin/users/${u.id}`, { method: "PATCH", token: adminToken(), body: { password: pwd } }),
+                              u.role === "admin" ? "Senha alterada. A pessoa vai criar a própria senha no próximo acesso." : "Senha alterada."
+                            );
+                        }}
+                      >
+                        <KeyRound size={13} /> Senha
+                      </Btn>
+                      {u.role === "admin" && u.mfaEnabled && (
+                        <Btn
+                          variant="ghost"
+                          onClick={() => {
+                            if (window.confirm(`Zerar a verificação em duas etapas de ${u.username}? Use quando a pessoa perdeu o celular. Ela configura de novo no próximo acesso.`))
+                              call(() => api(`/admin/users/${u.id}/reset-mfa`, { token: adminToken(), body: {} }), "Segunda etapa zerada.");
+                          }}
+                        >
+                          <Smartphone size={13} /> Perdeu o celular
+                        </Btn>
+                      )}
                       <Btn
                         variant="ghost"
                         onClick={() =>

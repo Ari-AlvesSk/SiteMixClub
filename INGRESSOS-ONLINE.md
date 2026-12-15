@@ -8,7 +8,7 @@ Guia rápido do que foi criado e do que falta configurar.
    - Pegue em <https://www.mercadopago.com.br/developers/panel/app> → sua aplicação → **Credenciais de produção** → **Access Token** (começa com `APP_USR-`).
    - Clique em **Salvar** e depois em **Testar conexão**.
    - Para testar sem cobrar ninguém, use primeiro as credenciais de teste (`TEST-...`).
-2. **Trocar a senha do admin** — no primeiro login com a senha antiga (`mix2024`) o painel obriga a trocar.
+2. **Proteger o acesso do admin** — no primeiro login o painel pede uma senha forte e a verificação em duas etapas (ver **Segurança**).
 3. **(Recomendado) E-mail que envia os ingressos** — Financeiro → **E-mail dos ingressos** → **Brevo (API)**.
    O Render gratuito bloqueia SMTP (Gmail, Outlook etc. dão "Connection timeout"), por isso o envio é pela API HTTPS
    da Brevo (grátis até 300 e-mails/dia): crie a conta em brevo.com, confirme o remetente em *Senders* e cole a
@@ -71,16 +71,50 @@ No MongoDB Atlas → **Database Access** → usuário `sitemixdb` → **Edit** �
 - Para usar um domínio próprio no futuro: GitHub → Settings → Pages → Custom domain, e troque `SITE_URL` no Render
   e o `BASE_PATH` no workflow para `/`.
 
-## Segurança aplicada
+## Segurança
 
-- Login do admin antes era um texto em base64 que qualquer pessoa conseguia forjar; agora é assinado (HMAC) e expira em 12 h.
-- Senhas com hash `scrypt` (as antigas em texto puro são convertidas no próximo login); limite de tentativas de login.
-- Perfis separados: **portaria** só valida ingressos; **admin** acessa tudo.
-- Token do Mercado Pago e senha do e-mail nunca voltam para o navegador.
+### O que está ligado
+
+| Proteção | Como funciona |
+|---|---|
+| **HTTPS** | Site e API só abrem com conexão segura (redirecionamento + HSTS). O site tem política de conteúdo (CSP): o navegador só executa scripts do próprio site e só envia dados para a nossa API. |
+| **Atualizações** | `.github/dependabot.yml` abre pull requests semanais com versões novas (e na hora, se houver falha de segurança). `.github/workflows/seguranca.yml` confere tudo em cada mudança e toda segunda-feira. |
+| **Ataques e robôs** | A Cloudflare do Render filtra DDoS na rede. Dentro da API há um firewall: bloqueia por 1 h o IP que faz varredura ou injeção, limita acessos por minuto, recusa dados grandes ou maliciosos e tem campo-isca contra robôs na compra. Só o nosso site pode chamar a API pelo navegador. |
+| **Acesso do admin** | Senha forte (12+ caracteres) e **verificação em duas etapas obrigatória**. 5 códigos errados travam por 15 min. Sai sozinho após 30 min parado. Trocar a senha derruba os outros aparelhos. |
+| **Segredos** | Token do Mercado Pago, chave da Brevo, senha SMTP e segredo das duas etapas ficam criptografados no banco (AES-256). A chave é a variável `SESSION_SECRET` do Render. |
+| **Registro** | Painel → **Segurança** mostra a situação das proteções e quem fez o quê (180 dias). |
+
+A **portaria** ficou de fora de propósito: mesmo login simples, sem segunda etapa, sem limite de leituras e
+funcionando até se o IP da casa for bloqueado no resto do site.
+
+### Primeiro acesso de cada admin depois desta versão
+
+1. Entrar com usuário e senha. Se a senha for fraca, o painel pede uma nova.
+2. Instalar o **Google Authenticator** no celular e ler o QR Code que aparece.
+3. Guardar os **10 códigos de recuperação** fora do celular.
+
+### Perdi o celular
+
+1. Na tela do código, clicar em **usar código de recuperação**.
+2. Sem os códigos: outro admin entra em **Equipe → Perdeu o celular**.
+3. Sem outro admin: no Render, criar a variável `MFA_RESET` com `usuario:1` (ex.: `admin:1`) e salvar. Depois do
+   reinício a segunda etapa é pedida do zero. Cada valor funciona uma vez; na próxima use `admin:2`.
+
+### Cuidados com as variáveis do Render
+
+- **Não troque o `SESSION_SECRET`** sem necessidade: todos saem do painel e os segredos precisam ser cadastrados de novo
+  (token do Mercado Pago, Brevo e o aplicativo autenticador, via `MFA_RESET`).
+- `ALLOWED_ORIGINS`: outros endereços que podem usar a API, separados por vírgula (ex.: um domínio próprio). O endereço
+  de `SITE_URL` e o do painel já são aceitos.
+
+### Firewall dedicado (opcional)
+
+Um WAF completo da Cloudflare (regras prontas, desafio anti-robô) exige **domínio próprio**: com ele, basta colocar o
+domínio na Cloudflare (plano grátis) na frente do site e da API.
 
 ## Testes
 
-`artifacts/api-server` foi testado ponta a ponta (51 verificações: compra, CPF/idade, webhook, valor divergente,
-e-mail com QR, uso único, leituras simultâneas, estorno, financeiro, CSV, permissões) com banco temporário,
+`artifacts/api-server` foi testado ponta a ponta (115 verificações: compra, CPF/idade, webhook, valor divergente,
+e-mail com QR, uso único, leituras simultâneas, estorno, financeiro, CSV, permissões, duas etapas e ataques simulados) com banco temporário,
 Mercado Pago simulado e servidor de e-mail falso. **Não foi testado com uma conta real do Mercado Pago** — faça
 uma compra de teste com credenciais `TEST-` antes de abrir as vendas.

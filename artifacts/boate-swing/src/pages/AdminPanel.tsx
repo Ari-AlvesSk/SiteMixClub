@@ -21,11 +21,14 @@ import { api, ApiError } from "@/lib/api";
 import FinanceTab from "./admin/FinanceTab";
 import TeamTab from "./admin/TeamTab";
 import TicketsAdminTab from "./admin/TicketsAdminTab";
+import SecurityTab from "./admin/SecurityTab";
+import { ChangePasswordModal, MfaCodeScreen, MfaSetupScreen } from "./admin/Access";
+import { Notice } from "./admin/ui";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Trash2, Plus, LogOut, ImageOff, CalendarDays, Lock, Edit2, X,
-  Ticket as TicketIcon, Settings, Image as ImageIcon, Save, Check, Images, Wallet, Users, ScanLine, KeyRound, Loader2
+  Ticket as TicketIcon, Settings, Image as ImageIcon, Save, Check, Images, Wallet, Users, ScanLine, KeyRound, Loader2, ShieldCheck
 } from "lucide-react";
 
 const TOKEN_KEY = "mix_admin_token";
@@ -566,70 +569,8 @@ function EventTab() {
   );
 }
 
-// ─── Troca de senha (obrigatória quando ainda é a padrão) ───────────────────
-function ChangePasswordModal({ token, forced, onDone, onClose }: { token: string; forced: boolean; onDone: () => void; onClose: () => void }) {
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [next2, setNext2] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-      <form
-        className="w-full max-w-md bg-[#0f0f0f] border border-primary/40 p-8 space-y-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setError("");
-          if (next.length < 8) return setError("A nova senha precisa ter pelo menos 8 caracteres.");
-          if (next !== next2) return setError("As senhas não conferem.");
-          setBusy(true);
-          try {
-            await api("/auth/change-password", { token, body: { currentPassword: current, newPassword: next } });
-            onDone();
-          } catch (ex) {
-            setError((ex as ApiError).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <KeyRound className="text-primary" />
-        <h2 className="font-display text-3xl">{forced ? "Troque a senha padrão" : "Alterar senha"}</h2>
-        {forced && (
-          <p className="text-foreground/55 text-sm">
-            Por segurança, a senha padrão precisa ser trocada antes de usar o painel — ela dá acesso ao financeiro e aos dados dos clientes.
-          </p>
-        )}
-        <div>
-          <label className="mix-label">Senha atual</label>
-          <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} className="mix-input" autoComplete="current-password" />
-        </div>
-        <div>
-          <label className="mix-label">Nova senha</label>
-          <input type="password" value={next} onChange={(e) => setNext(e.target.value)} className="mix-input" autoComplete="new-password" />
-        </div>
-        <div>
-          <label className="mix-label">Repita a nova senha</label>
-          <input type="password" value={next2} onChange={(e) => setNext2(e.target.value)} className="mix-input" autoComplete="new-password" />
-        </div>
-        {error && <p className="text-destructive text-sm">{error}</p>}
-        <div className="flex gap-3 pt-2">
-          <Button type="submit" disabled={busy} className="flex-1 bg-primary hover:bg-primary/90 text-black rounded-none uppercase tracking-widest text-xs font-bold py-5">
-            {busy ? <Loader2 size={14} className="animate-spin" /> : "Salvar nova senha"}
-          </Button>
-          {!forced && (
-            <Button type="button" onClick={onClose} className="bg-transparent border border-white/15 text-foreground/60 rounded-none text-xs uppercase tracking-widest py-5">
-              Cancelar
-            </Button>
-          )}
-        </div>
-      </form>
-    </div>
-  );
-}
-
 // ─── Main: AdminPanel ────────────────────────────────────────────────────────
-type Tab = "finance" | "tickets" | "posts" | "gallery" | "event" | "team";
+type Tab = "finance" | "tickets" | "posts" | "gallery" | "event" | "team" | "security";
 
 interface Me {
   id: string;
@@ -637,7 +578,12 @@ interface Me {
   role: "admin" | "portaria";
   displayName: string | null;
   mustChangePassword: boolean;
+  mfaEnabled: boolean;
+  mfaOk: boolean;
 }
+
+/** Sem mexer no painel por esse tempo, a sessão é encerrada (computador esquecido aberto). */
+const IDLE_LOGOUT_MS = 30 * 60_000;
 
 export default function AdminPanel() {
   const [, setLocation] = useLocation();
@@ -649,6 +595,7 @@ export default function AdminPanel() {
   const [loggingIn, setLoggingIn] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("finance");
   const [showPwd, setShowPwd] = useState(false);
+  const [notice, setNotice] = useState("");
   const adminName = me?.displayName || me?.username || null;
 
   // Confere se o login salvo ainda vale (logins antigos/inseguros são descartados)
@@ -660,6 +607,41 @@ export default function AdminPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  // A API recusou a sessão (expirou ou foi encerrada em outro aparelho): confere de novo
+  useEffect(() => {
+    const recheck = () => {
+      const t = localStorage.getItem(TOKEN_KEY);
+      if (!t) return;
+      api<Me>("/auth/me", { token: t }).then(setMe).catch(() => handleLogout());
+    };
+    window.addEventListener("mix-admin-denied", recheck);
+    return () => window.removeEventListener("mix-admin-denied", recheck);
+  }, []);
+
+  // Sai sozinho depois de um tempo parado
+  useEffect(() => {
+    if (!me?.mfaOk) return;
+    let last = Date.now();
+    const touch = () => { last = Date.now(); };
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
+    const id = setInterval(() => {
+      if (Date.now() - last < IDLE_LOGOUT_MS) return;
+      handleLogout();
+      setLoginError("Sessão encerrada por inatividade. Entre de novo.");
+    }, 15_000);
+    return () => {
+      clearInterval(id);
+      events.forEach((e) => window.removeEventListener(e, touch));
+    };
+  }, [me?.mfaOk]);
+
+  /** Guarda o token da nova etapa e recarrega os dados do usuário. */
+  function applyToken(t: string) {
+    localStorage.setItem(TOKEN_KEY, t);
+    setToken(t);
+  }
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     if (!username || !password) { setLoginError("Preencha usuário e senha."); return; }
@@ -667,10 +649,9 @@ export default function AdminPanel() {
     setLoginError("");
     try {
       const data = await api<{ token: string; user: Me }>("/auth/login", { body: { username, password } });
-      localStorage.setItem(TOKEN_KEY, data.token);
       localStorage.setItem("adminName", data.user.username);
-      setMe(data.user);
-      setToken(data.token);
+      setMe(null);
+      applyToken(data.token);
       setPassword("");
     } catch (ex) {
       setLoginError((ex as ApiError).message || "Credenciais inválidas. Tente novamente.");
@@ -704,9 +685,12 @@ export default function AdminPanel() {
 
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Usuário</label>
+                <label htmlFor="login-usuario" className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Usuário</label>
                 <input
+                  id="login-usuario"
                   type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="admin"
@@ -714,9 +698,12 @@ export default function AdminPanel() {
                 />
               </div>
               <div>
-                <label className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Senha</label>
+                <label htmlFor="login-senha" className="block text-foreground/50 text-xs uppercase tracking-widest mb-2">Senha</label>
                 <input
+                  id="login-senha"
                   type="password"
+                  autoComplete="current-password"
+                  maxLength={128}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -777,6 +764,21 @@ export default function AdminPanel() {
     );
   }
 
+  // Ordem das etapas: código do aplicativo → senha forte → ativar o aplicativo → painel
+  if (me.mfaEnabled && !me.mfaOk) {
+    return <MfaCodeScreen token={token} onLogout={handleLogout} onDone={(t, n) => { setNotice(n ?? ""); applyToken(t); }} />;
+  }
+  if (me.mustChangePassword) {
+    return (
+      <div className="min-h-screen bg-background">
+        <ChangePasswordModal token={token} username={me.username} forced onClose={() => {}} onDone={applyToken} />
+      </div>
+    );
+  }
+  if (!me.mfaEnabled) {
+    return <MfaSetupScreen token={token} onLogout={handleLogout} onDone={applyToken} />;
+  }
+
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: "finance", label: "Financeiro", icon: <Wallet size={14} /> },
     { id: "tickets", label: "Ingressos", icon: <TicketIcon size={14} /> },
@@ -784,6 +786,7 @@ export default function AdminPanel() {
     { id: "gallery", label: "Fotos", icon: <Images size={14} /> },
     { id: "event", label: "Evento", icon: <Settings size={14} /> },
     { id: "team", label: "Equipe", icon: <Users size={14} /> },
+    { id: "security", label: "Segurança", icon: <ShieldCheck size={14} /> },
   ];
 
   return (
@@ -801,8 +804,9 @@ export default function AdminPanel() {
           )}
           <Button
             onClick={() => setShowPwd(true)}
-            className="bg-transparent border border-border hover:border-primary/50 text-foreground/50 hover:text-primary rounded-none text-xs uppercase tracking-widest px-3 py-2 hidden sm:flex items-center gap-2"
+            className="bg-transparent border border-border hover:border-primary/50 text-foreground/50 hover:text-primary rounded-none text-xs uppercase tracking-widest px-3 py-2 flex items-center gap-2"
             title="Alterar senha"
+            aria-label="Alterar senha"
           >
             <KeyRound size={14} />
           </Button>
@@ -836,22 +840,26 @@ export default function AdminPanel() {
       </div>
 
       <main className="max-w-7xl mx-auto px-4 md:px-6 py-10">
+        {notice && <div className="mb-6"><Notice kind="warn">{notice}</Notice></div>}
         {activeTab === "finance" && <FinanceTab />}
         {activeTab === "tickets" && <TicketsAdminTab />}
         {activeTab === "posts" && <PostsTab />}
         {activeTab === "gallery" && <GalleryTab />}
         {activeTab === "event" && <EventTab />}
         {activeTab === "team" && <TeamTab currentUserId={me.id} />}
+        {activeTab === "security" && <SecurityTab onNewToken={applyToken} />}
       </main>
 
-      {(me.mustChangePassword || showPwd) && (
+      {showPwd && (
         <ChangePasswordModal
           token={token}
-          forced={me.mustChangePassword}
+          username={me.username}
+          forced={false}
           onClose={() => setShowPwd(false)}
-          onDone={() => {
+          onDone={(t) => {
             setShowPwd(false);
-            setMe({ ...me, mustChangePassword: false });
+            applyToken(t);
+            setNotice("Senha alterada. Os outros aparelhos saíram do painel.");
           }}
         />
       )}

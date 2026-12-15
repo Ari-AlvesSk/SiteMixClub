@@ -1,6 +1,10 @@
 import { Router, type IRouter } from "express";
-import { Admin, Order, Ticket, connectMongo } from "../lib/mongo";
-import { hashPassword, requireAdmin } from "../lib/auth";
+import { Admin, AuditLog, Order, Ticket, connectMongo } from "../lib/mongo";
+import { adminPasswordProblem, hashPassword, requireAdmin } from "../lib/auth";
+import { audit } from "../lib/audit";
+import { MFA_CLEARED } from "../lib/mfa";
+import { encryptionEnabled } from "../lib/secretbox";
+import { firewallStatus } from "../lib/security";
 import {
   getSettings,
   publicSettings,
@@ -146,7 +150,8 @@ router.get("/admin/orders/export.csv", async (req, res): Promise<void> => {
       .map(csvCell)
       .join(";")
   );
-  const csv = "﻿" + [header.map(csvCell).join(";"), ...lines].join("\r\n");
+  audit(req, "extrato_exportado", `${orders.length} pedido(s)`);
+  const csv = "\uFEFF" + [header.map(csvCell).join(";"), ...lines].join("\r\n");
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="extrato-mixclub-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send(csv);
@@ -208,6 +213,7 @@ router.post("/admin/orders/:id/cancel", async (req, res): Promise<void> => {
   order.cancelledAt = new Date();
   order.cancelledBy = req.user!.username;
   await order.save();
+  audit(req, "ingresso_cancelado", order.code);
   res.json(adminOrderView(order));
 });
 
@@ -221,6 +227,7 @@ router.post("/admin/orders/:id/undo-checkin", async (req, res): Promise<void> =>
   order.usedBy = null;
   order.scanLog.push({ at: new Date(), by: req.user!.username, result: "entrada_desfeita" });
   await order.save();
+  audit(req, "entrada_desfeita", order.code);
   res.json(adminOrderView(order));
 });
 
@@ -284,6 +291,7 @@ router.put("/admin/settings", async (req, res): Promise<void> => {
   if (typeof b.salesEnabled === "boolean") patch.salesEnabled = b.salesEnabled;
 
   const s = await updateSettings(patch);
+  if (Object.keys(patch).length) audit(req, "configuracao_alterada", Object.keys(patch).join(", ")); // só os nomes, nunca os valores
   const apiUrl = resolveApiUrl(s, req);
   res.json({
     ...publicSettings(s),
@@ -384,8 +392,15 @@ router.put("/admin/tickets", async (req, res): Promise<void> => {
     }
   }
   await Ticket.deleteMany({ _id: { $nin: keepIds } });
+  audit(req, "ingressos_alterados", clean.map((t) => `${t.name} R$ ${t.price}`).join(" · "));
   res.json({ ok: true });
 });
+
+/** Admin: regra forte. Portaria: continua com o mínimo de 8 caracteres. */
+function passwordProblem(role: string, password: string, username: string) {
+  if (role === "admin") return adminPasswordProblem(password, username);
+  return password.length < 8 ? "A senha precisa ter pelo menos 8 caracteres" : null;
+}
 
 // ─── Usuários (admin e portaria) ────────────────────────────────────────────
 function userView(u: any) {
@@ -395,6 +410,7 @@ function userView(u: any) {
     displayName: u.displayName ?? null,
     role: u.role ?? "admin",
     active: u.active !== false,
+    mfaEnabled: !!u.mfaEnabled,
     lastLoginAt: u.lastLoginAt ?? null,
     createdAt: u.createdAt,
   };
@@ -416,8 +432,9 @@ router.post("/admin/users", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Usuário: 3 a 30 caracteres (letras, números, ponto, hífen)" });
     return;
   }
-  if (password.length < 8) {
-    res.status(400).json({ error: "A senha precisa ter pelo menos 8 caracteres" });
+  const problem = passwordProblem(role, password, username);
+  if (problem) {
+    res.status(400).json({ error: problem });
     return;
   }
   if (await Admin.exists({ username })) {
@@ -425,6 +442,7 @@ router.post("/admin/users", async (req, res): Promise<void> => {
     return;
   }
   const user = await Admin.create({ username, passwordHash: hashPassword(password), role, displayName });
+  audit(req, "usuario_criado", `${username} (${role})`);
   res.status(201).json(userView(user));
 });
 
@@ -436,13 +454,23 @@ router.patch("/admin/users/:id", async (req, res): Promise<void> => {
     return;
   }
   const isSelf = String(user._id) === req.user!.id;
+  const changes: string[] = [];
+  const role = user.role ?? "admin";
   if (typeof req.body?.password === "string" && req.body.password) {
-    if (req.body.password.length < 8) {
-      res.status(400).json({ error: "A senha precisa ter pelo menos 8 caracteres" });
+    if (isSelf) {
+      res.status(400).json({ error: "Para trocar a sua própria senha use o botão da chave, no topo do painel" });
+      return;
+    }
+    const problem = passwordProblem(role, req.body.password, user.username);
+    if (problem) {
+      res.status(400).json({ error: problem });
       return;
     }
     user.passwordHash = hashPassword(req.body.password);
-    user.mustChangePassword = false;
+    // Senha definida por outra pessoa: o admin troca no próximo acesso
+    user.mustChangePassword = role === "admin";
+    if (role === "admin") user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+    changes.push("senha");
   }
   if (typeof req.body?.displayName === "string") user.displayName = req.body.displayName.trim().slice(0, 60) || null;
   if (typeof req.body?.active === "boolean") {
@@ -451,15 +479,22 @@ router.patch("/admin/users/:id", async (req, res): Promise<void> => {
       return;
     }
     user.active = req.body.active;
+    changes.push(req.body.active ? "ativado" : "desativado");
   }
   if (req.body?.role === "admin" || req.body?.role === "portaria") {
     if (isSelf && req.body.role !== "admin") {
       res.status(400).json({ error: "Você não pode tirar seu próprio acesso de admin" });
       return;
     }
+    if (req.body.role !== role) {
+      changes.push(`acesso ${req.body.role}`);
+      // Virou admin com uma senha de portaria: precisa criar uma senha forte
+      if (req.body.role === "admin") user.mustChangePassword = true;
+    }
     user.role = req.body.role;
   }
   await user.save();
+  if (changes.length) audit(req, "usuario_alterado", `${user.username}: ${changes.join(", ")}`);
   res.json(userView(user));
 });
 
@@ -479,7 +514,48 @@ router.delete("/admin/users/:id", async (req, res): Promise<void> => {
     return;
   }
   await user.deleteOne();
+  audit(req, "usuario_excluido", user.username);
   res.sendStatus(204);
+});
+
+/** Colega perdeu o celular: zera a segunda etapa para configurar de novo no próximo acesso. */
+router.post("/admin/users/:id/reset-mfa", async (req, res): Promise<void> => {
+  await connectMongo();
+  if (req.params.id === req.user!.id) {
+    res.status(400).json({ error: "Para trocar o seu aparelho use a aba Segurança" });
+    return;
+  }
+  const user: any = /^[a-f0-9]{24}$/i.test(req.params.id) ? await Admin.findById(req.params.id) : null;
+  if (!user || (user.role ?? "admin") !== "admin") {
+    res.status(404).json({ error: "Usuário não encontrado" });
+    return;
+  }
+  await Admin.updateOne({ _id: user._id }, { $set: MFA_CLEARED, $inc: { tokenVersion: 1 } });
+  audit(req, "mfa_zerado", user.username);
+  res.json({ ok: true });
+});
+
+// ─── Segurança: situação e registro de atividades ───────────────────────────
+router.get("/admin/security", async (req, res): Promise<void> => {
+  await connectMongo();
+  const s = await getSettings();
+  const [me, admins, logs]: [any, any[], any[]] = await Promise.all([
+    Admin.findById(req.user!.id).lean(),
+    Admin.find({ role: { $ne: "portaria" }, active: { $ne: false } }).select("username mfaEnabled mustChangePassword").lean(),
+    AuditLog.find().sort({ at: -1 }).limit(60).lean(),
+  ]);
+  res.json({
+    recoveryCodesLeft: me?.mfaRecovery?.length ?? 0,
+    checks: {
+      https: resolveSiteUrl(s, req).startsWith("https://") && resolveApiUrl(s, req).startsWith("https://"),
+      secretsEncrypted: encryptionEnabled(),
+      webhookSigned: !!s.mpWebhookSecret,
+      adminsWithoutMfa: admins.filter((a) => !a.mfaEnabled).map((a) => a.username),
+      adminsWeakPassword: admins.filter((a) => a.mustChangePassword).map((a) => a.username),
+    },
+    firewall: firewallStatus(),
+    logs: logs.map((l) => ({ at: l.at, action: l.action, detail: l.detail, user: l.user, ip: l.ip })),
+  });
 });
 
 export default router;

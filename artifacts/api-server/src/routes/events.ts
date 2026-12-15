@@ -32,7 +32,7 @@ function formatConfig(c: any) {
   };
 }
 
-router.get("/event-config", async (_req, res): Promise<void> => {
+router.get("/event-config", async (req, res): Promise<void> => {
   try {
     await ensureConfigExists();
     const config = await EventConfig.findOne({ key: "main" });
@@ -42,7 +42,8 @@ router.get("/event-config", async (_req, res): Promise<void> => {
     }
     res.json(formatConfig(config));
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    req.log.error({ err: err?.message }, "Erro na consulta pública");
+    res.status(500).json({ error: "Erro interno. Tente novamente." });
   }
 });
 

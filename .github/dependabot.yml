@@ -1,0 +1,27 @@
+# Atualizações automáticas: toda segunda-feira o GitHub abre um pull request com as versões novas.
+# Falhas de segurança geram um pull request na hora, sem esperar a segunda-feira.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    # Espera alguns dias antes de adotar uma versão nova (defesa contra pacotes adulterados)
+    cooldown:
+      default-days: 5
+    groups:
+      atualizacoes:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    commit-message:
+      prefix: Dependências
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: Actions

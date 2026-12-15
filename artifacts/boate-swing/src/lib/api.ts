@@ -35,6 +35,11 @@ export async function api<T = any>(
     data = text;
   }
   if (!res.ok) {
+    // Sessão do painel recusada: avisa a tela do admin para pedir o login/código de novo
+    const denied = res.status === 401 || (res.status === 403 && data?.code);
+    if (denied && opts.token && path.startsWith("/admin") && opts.token === localStorage.getItem(ADMIN_TOKEN_KEY)) {
+      window.dispatchEvent(new Event("mix-admin-denied"));
+    }
     throw new ApiError(data?.error || `Erro ${res.status}`, res.status, data);
   }
   return data as T;

@@ -72,6 +72,12 @@ router.post("/checkout", async (req, res): Promise<void> => {
     return;
   }
 
+  // Campo escondido no formulário: pessoas não veem, robôs preenchem
+  if (req.body?.website) {
+    res.status(400).json({ error: "Não foi possível iniciar o pagamento. Tente novamente em instantes." });
+    return;
+  }
+
   await connectMongo();
   const s = await getSettings();
   if (!s.salesEnabled || !s.mpAccessToken) {
@@ -96,6 +102,11 @@ router.post("/checkout", async (req, res): Promise<void> => {
   if (body.acceptTerms !== true) errors.acceptTerms = "É preciso aceitar os termos";
   if (Object.keys(errors).length) {
     res.status(400).json({ error: Object.values(errors)[0], fields: errors });
+    return;
+  }
+
+  if (!rateLimit(`checkout:cpf:${cpf}`, 8, 60 * 60_000) || !rateLimit(`checkout:mail:${email}`, 10, 60 * 60_000)) {
+    res.status(429).json({ error: "Muitos pedidos com os mesmos dados. Aguarde um pouco ou fale com a gente no WhatsApp." });
     return;
   }
 

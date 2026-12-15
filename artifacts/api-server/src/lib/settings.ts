@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import type { Request } from "express";
 import { Setting, connectMongo } from "./mongo";
+import { encryptionEnabled, isSealed, open, seal } from "./secretbox";
+import { logger } from "./logger";
 
 /**
  * Configurações guardadas no banco (editáveis no painel admin → Financeiro/Configurações).
@@ -27,6 +29,7 @@ export interface AppSettings {
 
 /** Campos que nunca voltam para o navegador (só “configurado” ou não). */
 export const SECRET_KEYS = ["mpAccessToken", "mpWebhookSecret", "smtpPass", "brevoApiKey"] as const;
+const isSecret = (key: string) => (SECRET_KEYS as readonly string[]).includes(key);
 
 const ENV_MAP: Record<keyof AppSettings, string> = {
   mpAccessToken: "MP_ACCESS_TOKEN",
@@ -90,7 +93,7 @@ export async function getSettings(force = false): Promise<AppSettings> {
     const fromDb = stored.get(key);
     const fromEnv = process.env[ENV_MAP[key]];
     if (fromDb !== undefined && fromDb !== null && fromDb !== "") {
-      (out as any)[key] = coerce(key, fromDb);
+      (out as any)[key] = coerce(key, isSecret(key) ? open(String(fromDb)) : fromDb);
     } else if (fromEnv !== undefined && fromEnv !== "") {
       (out as any)[key] = coerce(key, fromEnv);
     }
@@ -103,14 +106,29 @@ export async function updateSettings(patch: Partial<AppSettings>): Promise<AppSe
   await connectMongo();
   for (const [key, value] of Object.entries(patch)) {
     if (!(key in DEFAULTS) || value === undefined) continue;
+    const clean = coerce(key as keyof AppSettings, value);
     await Setting.findOneAndUpdate(
       { key },
-      { key, value: coerce(key as keyof AppSettings, value) },
+      { key, value: isSecret(key) ? seal(String(clean)) : clean },
       { upsert: true }
     );
   }
   cache = null;
   return getSettings(true);
+}
+
+/** Criptografa os segredos que foram gravados em texto puro por versões antigas. */
+export async function encryptStoredSecrets() {
+  if (!encryptionEnabled()) return;
+  await connectMongo();
+  const docs: any[] = await Setting.find({ key: { $in: [...SECRET_KEYS] } }).lean();
+  for (const d of docs) {
+    if (typeof d.value !== "string" || !d.value || isSealed(d.value)) continue;
+    // só troca se ninguém alterou o valor nesse meio-tempo
+    await Setting.updateOne({ _id: d._id, value: d.value }, { $set: { value: seal(d.value) } });
+    logger.info({ key: d.key }, "Segredo criptografado no banco");
+  }
+  cache = null;
 }
 
 /** Versão segura para o painel: segredos viram apenas "configurado" + final. */
@@ -142,9 +160,33 @@ function stripSlash(u: string) {
   return u.replace(/\/+$/, "");
 }
 
+function originOf(url: string | undefined) {
+  try {
+    return url ? new URL(url).origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sites autorizados a chamar a API pelo navegador: o endereço do painel (URL do site), SITE_URL,
+ * o GitHub Pages e os de ALLOWED_ORIGINS (separados por vírgula).
+ */
+export function isAllowedOrigin(origin: string, s?: AppSettings): boolean {
+  if (process.env.NODE_ENV !== "production" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  const allowed = [
+    "https://ari-alvessk.github.io",
+    originOf(s?.siteUrl),
+    originOf(process.env.SITE_URL),
+    ...(process.env.ALLOWED_ORIGINS ?? "").split(",").map((o) => originOf(o.trim())),
+  ];
+  return allowed.includes(origin);
+}
+
 /** URL pública desta API (usada no webhook do Mercado Pago). */
 export function resolveApiUrl(s: AppSettings, req?: Request): string {
   if (s.apiUrl) return stripSlash(s.apiUrl);
+  if (process.env.RENDER_EXTERNAL_URL) return stripSlash(process.env.RENDER_EXTERNAL_URL);
   if (req) return `${req.protocol}://${req.get("host")}`;
   return "";
 }
@@ -153,10 +195,12 @@ export function resolveApiUrl(s: AppSettings, req?: Request): string {
  * URL pública do site (usada no QR code e nos links de retorno).
  * Ordem: configuração do painel / SITE_URL → endereço enviado pelo próprio site (X-Site-Base,
  * aceito só se for do mesmo domínio do cabeçalho Origin) → Origin → URL da API.
+ * Origens não autorizadas são ignoradas, para ninguém gerar ingresso com link de outro site.
  */
 export function resolveSiteUrl(s: AppSettings, req?: Request): string {
   if (s.siteUrl) return stripSlash(s.siteUrl);
-  const origin = req?.get("origin");
+  const header = req?.get("origin");
+  const origin = header && isAllowedOrigin(header, s) ? header : undefined;
   const base = req?.get("x-site-base");
   if (origin && base && /^https?:\/\/[^\s]+$/.test(base) && (base === origin || base.startsWith(`${origin}/`))) {
     return stripSlash(base);
