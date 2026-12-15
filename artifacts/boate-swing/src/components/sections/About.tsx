@@ -1,8 +1,8 @@
 import { motion } from "framer-motion";
 import { ShieldCheck, Wine, Music2, Lock } from "lucide-react";
 import { CountUp, Marquee, TiltCard } from "@/components/fx/Effects";
-import gallery3 from "@/assets/images/gallery-3.jpg";
-import gallery1 from "@/assets/images/gallery-1.jpg";
+import camarotes from "@/assets/images/camarotes.jpg";
+import bar from "@/assets/images/bar.jpg";
 
 const pillars = [
   { icon: ShieldCheck, title: "Segurança", text: "Equipe treinada e controle rigoroso de acesso." },
@@ -66,7 +66,7 @@ export default function About() {
               className="absolute top-0 right-0 w-[78%] h-[72%]"
             >
               <TiltCard className="w-full h-full border border-primary/30 overflow-hidden" max={6}>
-                <img src={gallery3} alt="Área VIP da Mix Club" className="w-full h-full object-cover scale-105" loading="lazy" />
+                <img src={camarotes} alt="Camarotes da Mix Club com a logo em neon" className="w-full h-full object-cover scale-105" loading="lazy" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
               </TiltCard>
             </motion.div>
@@ -78,7 +78,7 @@ export default function About() {
               className="absolute bottom-0 left-0 w-[58%] h-[52%]"
             >
               <TiltCard className="w-full h-full border border-primary/40 overflow-hidden shadow-2xl shadow-black" max={8}>
-                <img src={gallery1} alt="Bar da Mix Club" className="w-full h-full object-cover" loading="lazy" />
+                <img src={bar} alt="Prateleiras iluminadas do bar da Mix Club" className="w-full h-full object-cover" loading="lazy" />
               </TiltCard>
             </motion.div>
             <motion.div

@@ -39,7 +39,7 @@ function contentSecurityPolicy() {
     configResolved(config: { env: Record<string, string> }) {
       if (!api && config.env.VITE_API_BASE_URL) process.env.MIX_CSP_API = config.env.VITE_API_BASE_URL;
     },
-    transformIndexHtml() {
+    transformIndexHtml(html: string) {
       const apiOrigin = api || process.env.MIX_CSP_API ? new URL(api || process.env.MIX_CSP_API!).origin : "";
       const policy = [
         "default-src 'self'",
@@ -55,10 +55,14 @@ function contentSecurityPolicy() {
         "form-action 'self'",
         "upgrade-insecure-requests",
       ].join("; ");
-      return [
+      // WhatsApp e Facebook só mostram a imagem do link com o endereço completo
+      const site = (process.env.SITE_ORIGIN ?? "https://ari-alvessk.github.io").replace(/\/+$/, "");
+      const absolute = html.replace(/(<meta (?:property="og:image"|name="twitter:image") content=")(\/[^"]*")/g, `$1${site}$2`);
+      const tags = [
         { tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: policy }, injectTo: "head-prepend" as const },
         { tag: "meta", attrs: { name: "referrer", content: "strict-origin-when-cross-origin" }, injectTo: "head-prepend" as const },
       ];
+      return { html: absolute, tags };
     },
   };
 }

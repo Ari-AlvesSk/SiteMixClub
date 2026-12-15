@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SectionTitle } from "@/components/fx/Effects";
-import img2 from "@/assets/images/gallery-2.jpg";
-import img4 from "@/assets/images/gallery-4.jpg";
-import img3 from "@/assets/images/gallery-3.jpg";
-import img5 from "@/assets/images/gallery-5.jpg";
+import pista from "@/assets/images/pista.jpg";
+import bar from "@/assets/images/bar.jpg";
+import camarotes from "@/assets/images/camarotes.jpg";
+import palco from "@/assets/images/palco.jpg";
 
 const spaces = [
-  { name: "Pista", tag: "01", img: img2, text: "Luz baixa, som alto e gente bonita. Onde a noite começa a esquentar." },
-  { name: "Bar", tag: "02", img: img4, text: "Drinks autorais e atendimento atento para você relaxar e se soltar." },
-  { name: "Lounge VIP", tag: "03", img: img3, text: "Sofás, privacidade e um clima mais intimista para conversar e conhecer pessoas." },
-  { name: "Áreas reservadas", tag: "04", img: img5, text: "Para quem deseja ir além, sempre com consentimento mútuo e total discrição." },
+  { name: "Pista", tag: "01", img: pista, text: "Luz baixa, som alto e gente bonita. Onde a noite começa a esquentar." },
+  { name: "Bar", tag: "02", img: bar, text: "Drinks e atendimento atento para você relaxar e se soltar." },
+  { name: "Camarotes", tag: "03", img: camarotes, text: "Sofás com vista para a pista e um clima mais intimista para conversar e conhecer pessoas." },
+  { name: "Palco", tag: "04", img: palco, text: "Pole dance e luzes no centro da casa, para quem gosta de ver e de ser visto." },
 ];
 
 export default function Ambientes() {

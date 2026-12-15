@@ -30,7 +30,9 @@ export default function LoadingScreen({ onReady }: Props) {
     // Acorda a API (Render) enquanto a abertura é exibida
     const apiBase = ((import.meta.env.VITE_API_BASE_URL as string) || "").replace(/\/+$/, "");
     const apiPing = fetch(`${apiBase}/api/posts`).catch(() => {});
-    Promise.allSettled([apiPing]).finally(() => {
+    // Se o servidor estiver dormindo, não prende o visitante aqui: o site abre e os dados chegam depois
+    const limit = new Promise((r) => setTimeout(r, 3000));
+    Promise.race([apiPing, limit]).finally(() => {
         const elapsed = Date.now() - startTime;
         const remaining = Math.max(0, MIN_DISPLAY - elapsed);
         setTimeout(() => {

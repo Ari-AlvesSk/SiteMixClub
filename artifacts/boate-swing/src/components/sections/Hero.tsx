@@ -4,7 +4,7 @@ import { motion, useMotionValue, useSpring, useTransform, useScroll } from "fram
 import { Ticket, Calendar, MapPin } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa";
 import { useListPosts } from "@workspace/api-client-react";
-import heroImg from "@/assets/images/hero.jpg";
+import heroImg from "@/assets/images/pista.jpg";
 import { LogoMark } from "@/components/brand/Logo";
 import { GoldParticles, Magnetic } from "@/components/fx/Effects";
 import { whatsappLink } from "@/lib/api";
@@ -64,7 +64,7 @@ export default function Hero() {
       }}
     >
       <motion.div className="absolute -inset-10 z-0" style={{ x: bgX, y: bgY, scale: zoom }}>
-        <div className="absolute inset-0 bg-cover bg-center opacity-45" style={{ backgroundImage: `url(${heroImg})` }} />
+        <div className="absolute inset-0 bg-cover bg-[center_45%] opacity-80" style={{ backgroundImage: `url(${heroImg})` }} />
       </motion.div>
       <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,rgba(11,11,11,0.35)_0%,rgba(11,11,11,0.85)_60%,#0b0b0b_100%)]" />
       <div className="absolute inset-0 z-0 bg-[radial-gradient(circle_at_20%_80%,rgba(90,15,28,0.35),transparent_45%),radial-gradient(circle_at_85%_15%,rgba(203,165,78,0.12),transparent_40%)]" />
