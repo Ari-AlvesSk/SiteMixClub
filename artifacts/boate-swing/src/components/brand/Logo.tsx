@@ -1,9 +1,15 @@
 import { useId } from "react";
 import { motion } from "framer-motion";
 
+/** “M” oficial da casa, desenhado a partir do letreiro em neon (caixa de 100 × 94). */
+const M_PATH =
+  "M16.3 0 L49.7 8.4 L50.6 70.6 L53.8 70.6 L69.6 1.5 L100 10.7 L97.9 94.2 L96.5 94.2 L83.3 17.4 L60.8 89.5 L41.5 89.7 L31.6 14.3 L1.8 94.2 L0 94.2 Z";
+
+const place = (scale: number) => `translate(${50 - 50 * scale} ${50 - 47.1 * scale}) scale(${scale})`;
+
 /**
- * Emblema da Mix Club: dois anéis entrelaçados (o “mix”) com o monograma M.
- * Troque por um arquivo da logo oficial quando tiver (public/logo.svg).
+ * Emblema da Mix Club. Nos tamanhos grandes o M aparece dentro do selo dourado; nos pequenos
+ * (menu, cabeçalhos) vai só o M, porque os círculos finos somem.
  */
 export function LogoMark({
   size = 48,
@@ -16,6 +22,7 @@ export function LogoMark({
 }) {
   const gid = `mix-gold-${useId().replace(/:/g, "")}`;
   const gold = `url(#${gid})`;
+  const seal = size >= 60;
   const draw = (delay: number) =>
     animated
       ? {
@@ -26,48 +33,45 @@ export function LogoMark({
       : {};
 
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 100 100"
-      fill="none"
-      className={className}
-      role="img"
-      aria-label="Mix Club"
-    >
+    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} role="img" aria-label="Mix Club">
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#F3DC9B" />
           <stop offset="45%" stopColor="#CBA54E" />
-          <stop offset="100%" stopColor="#8A6A26" />
+          <stop offset="100%" stopColor={seal ? "#8A6A26" : "#A9853A"} />
         </linearGradient>
       </defs>
-      <motion.circle cx="50" cy="50" r="47" stroke={gold} strokeWidth="1.2" {...draw(0)} />
-      <motion.circle cx="50" cy="50" r="42.5" stroke={gold} strokeWidth="0.5" strokeOpacity="0.6" {...draw(0.15)} />
-      <motion.circle cx="40" cy="50" r="21" stroke={gold} strokeWidth="1.4" strokeOpacity="0.55" {...draw(0.35)} />
-      <motion.circle cx="60" cy="50" r="21" stroke={gold} strokeWidth="1.4" strokeOpacity="0.55" {...draw(0.45)} />
-      <motion.path
-        d="M30 68 V33 L50 55 L70 33 V68"
-        stroke={gold}
-        strokeWidth="5"
-        strokeLinecap="square"
-        strokeLinejoin="miter"
-        {...draw(0.7)}
-      />
-      {[0, 90, 180, 270].map((deg) => (
-        <motion.rect
-          key={deg}
-          x="48.6"
-          y="1.6"
-          width="2.8"
-          height="2.8"
-          fill="#CBA54E"
-          transform={`rotate(${deg} 50 50) rotate(45 50 3)`}
+      {seal && (
+        <>
+          <motion.circle cx="50" cy="50" r="47" stroke={gold} strokeWidth="1.2" {...draw(0)} />
+          <motion.circle cx="50" cy="50" r="42.5" stroke={gold} strokeWidth="0.5" strokeOpacity="0.6" {...draw(0.15)} />
+          {[0, 90, 180, 270].map((deg) => (
+            <motion.rect
+              key={deg}
+              x="48.6"
+              y="1.6"
+              width="2.8"
+              height="2.8"
+              fill="#CBA54E"
+              transform={`rotate(${deg} 50 50) rotate(45 50 3)`}
+              initial={animated ? { opacity: 0 } : undefined}
+              animate={animated ? { opacity: 1 } : undefined}
+              transition={{ delay: 1.6 }}
+            />
+          ))}
+        </>
+      )}
+      <g transform={place(seal ? 0.56 : 0.96)}>
+        {/* o contorno se desenha primeiro e depois o M se preenche, como o letreiro acendendo */}
+        {animated && <motion.path d={M_PATH} stroke={gold} strokeWidth="1.4" strokeLinejoin="round" {...draw(0.4)} />}
+        <motion.path
+          d={M_PATH}
+          fill={gold}
           initial={animated ? { opacity: 0 } : undefined}
           animate={animated ? { opacity: 1 } : undefined}
-          transition={{ delay: 1.6 }}
+          transition={{ duration: 0.7, delay: 1.5 }}
         />
-      ))}
+      </g>
     </svg>
   );
 }
