@@ -578,8 +578,9 @@ interface Me {
   role: "admin" | "portaria";
   displayName: string | null;
   mustChangePassword: boolean;
-  mfaEnabled: boolean;
-  mfaOk: boolean;
+  /** ausente enquanto o servidor ainda está na versão anterior às duas etapas */
+  mfaEnabled?: boolean;
+  mfaOk?: boolean;
 }
 
 /** Sem mexer no painel por esse tempo, a sessão é encerrada (computador esquecido aberto). */
@@ -637,7 +638,12 @@ export default function AdminPanel() {
   }, [me?.mfaOk]);
 
   /** Guarda o token da nova etapa e recarrega os dados do usuário. */
-  function applyToken(t: string) {
+  function applyToken(t: string | undefined) {
+    if (!t) {
+      // servidor na versão anterior: não troca o token, só recarrega os dados do usuário
+      api<Me>("/auth/me", { token }).then(setMe).catch(() => handleLogout());
+      return;
+    }
     localStorage.setItem(TOKEN_KEY, t);
     setToken(t);
   }
@@ -775,7 +781,8 @@ export default function AdminPanel() {
       </div>
     );
   }
-  if (!me.mfaEnabled) {
+  // Quem exige a segunda etapa é o servidor. Se ele ainda não foi atualizado, o painel abre como antes.
+  if (me.mfaEnabled === false) {
     return <MfaSetupScreen token={token} onLogout={handleLogout} onDone={applyToken} />;
   }
 
