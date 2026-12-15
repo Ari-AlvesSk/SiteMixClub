@@ -1,6 +1,6 @@
 # Boate Mix
 
-Site completo para a boate de swing "Mix" em São Paulo, com painel de administração para gerenciar publicações de eventos.
+Site completo para a boate liberal "Mix Club" em Aparecida de Goiânia, com painel de administração para gerenciar publicações de eventos.
 
 ## Run & Operate
 

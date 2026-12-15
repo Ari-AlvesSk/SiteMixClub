@@ -5,7 +5,7 @@ import { SectionTitle } from "@/components/fx/Effects";
 
 const faqs = [
   {
-    q: "O que é uma boate de swing?",
+    q: "O que é uma boate liberal?",
     a: "É um espaço para adultos que praticam ou têm curiosidade sobre o estilo de vida liberal. Um ambiente seguro, discreto e respeitoso onde casais e solteiros podem socializar, dançar e, se desejarem, interagir com outras pessoas de forma consensual.",
   },
   {
