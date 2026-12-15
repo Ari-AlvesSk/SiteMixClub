@@ -156,8 +156,11 @@ export function publicSettings(s: AppSettings) {
   };
 }
 
+/** Sem regex: um endereço com milhares de barras deixaria a expressão lenta de propósito. */
 function stripSlash(u: string) {
-  return u.replace(/\/+$/, "");
+  let end = u.length;
+  while (end > 0 && u[end - 1] === "/") end--;
+  return u.slice(0, end);
 }
 
 function originOf(url: string | undefined) {

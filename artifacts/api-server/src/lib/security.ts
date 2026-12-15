@@ -13,7 +13,8 @@ const isPortaria = (req: Request) => req.path.startsWith("/api/portaria");
 // ─── Cabeçalhos ─────────────────────────────────────────────────────────────
 export function securityHeaders(req: Request, res: Response, next: NextFunction) {
   // O Render já redireciona http→https; isto cobre qualquer outro proxy
-  if (req.headers["x-forwarded-proto"] === "http" && process.env.NODE_ENV === "production") {
+  // (a checagem de saúde do Render vem de dentro da rede e precisa receber 200, não um redirecionamento)
+  if (req.headers["x-forwarded-proto"] === "http" && req.path !== "/api/healthz" && process.env.NODE_ENV === "production") {
     if (req.method === "GET" || req.method === "HEAD") res.redirect(301, `https://${req.get("host")}${req.originalUrl}`);
     else res.status(403).json({ error: "Use HTTPS" });
     return;
