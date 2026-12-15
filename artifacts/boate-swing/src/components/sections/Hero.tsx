@@ -4,7 +4,7 @@ import { motion, useMotionValue, useSpring, useTransform, useScroll } from "fram
 import { Ticket, Calendar, MapPin } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa";
 import { useListPosts } from "@workspace/api-client-react";
-import heroImg from "@/assets/images/pista.jpg";
+import heroImg from "@/assets/images/hero.jpg";
 import { LogoMark } from "@/components/brand/Logo";
 import { GoldParticles, Magnetic } from "@/components/fx/Effects";
 import { whatsappLink } from "@/lib/api";
@@ -57,28 +57,28 @@ export default function Hero() {
   return (
     <section
       id="inicio"
-      className="relative h-[100svh] min-h-[640px] flex items-center justify-center overflow-hidden bg-[#0b0b0b]"
+      className="relative h-[100svh] min-h-[640px] short:min-h-[580px]! flex items-center justify-center overflow-hidden bg-[#0b0b0b]"
       onPointerMove={(e) => {
         mx.set(e.clientX / window.innerWidth - 0.5);
         my.set(e.clientY / window.innerHeight - 0.5);
       }}
     >
       <motion.div className="absolute -inset-10 z-0" style={{ x: bgX, y: bgY, scale: zoom }}>
-        <div className="absolute inset-0 bg-cover bg-[center_45%] opacity-80" style={{ backgroundImage: `url(${heroImg})` }} />
+        <div className="absolute inset-0 bg-cover bg-center opacity-45" style={{ backgroundImage: `url(${heroImg})` }} />
       </motion.div>
       <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,rgba(11,11,11,0.35)_0%,rgba(11,11,11,0.85)_60%,#0b0b0b_100%)]" />
       <div className="absolute inset-0 z-0 bg-[radial-gradient(circle_at_20%_80%,rgba(90,15,28,0.35),transparent_45%),radial-gradient(circle_at_85%_15%,rgba(203,165,78,0.12),transparent_40%)]" />
       <GoldParticles className="z-[1]" />
 
-      <motion.div style={{ opacity: fade, y: lift }} className="relative z-10 container mx-auto px-4 text-center pt-16">
-        <motion.div style={{ x: logoX, y: logoY }} className="flex justify-center mb-6">
+      <motion.div style={{ opacity: fade, y: lift }} className="relative z-10 container mx-auto px-4 text-center pt-16 short:pt-14!">
+        <motion.div style={{ x: logoX, y: logoY }} className="flex justify-center mb-6 short:mb-2!">
           <div className="relative">
             <div className="absolute inset-0 blur-3xl bg-primary/25 rounded-full scale-75" />
-            <LogoMark size={120} animated className="relative drop-shadow-[0_0_30px_rgba(203,165,78,0.35)]" />
+            <LogoMark size={120} animated className="relative drop-shadow-[0_0_30px_rgba(203,165,78,0.35)] short:w-[84px] short:h-[84px]" />
           </div>
         </motion.div>
 
-        <h1 className="font-display text-[5.2rem] leading-none sm:text-8xl md:text-[9rem] lg:text-[11rem] mb-4" aria-label={TITLE}>
+        <h1 className="font-display text-[5.2rem] leading-none sm:text-8xl md:text-[9rem] lg:text-[11rem] mb-4 short:text-[clamp(6rem,21vh,10rem)]! short:mb-1!" aria-label={TITLE}>
           {TITLE.split("").map((ch, i) => (
             <motion.span
               key={i}
@@ -97,7 +97,7 @@ export default function Hero() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, delay: 1.6 }}
-          className="text-base md:text-xl text-foreground/75 max-w-2xl mx-auto mb-10 font-light leading-relaxed"
+          className="text-base md:text-xl text-foreground/75 max-w-2xl mx-auto mb-10 font-light leading-relaxed short:mb-6! short:text-lg!"
         >
           A balada liberal mais desejada de Aparecida de Goiânia.
           <br className="hidden md:block" /> Luxo, discrição e liberdade para viver suas fantasias.
@@ -138,7 +138,7 @@ export default function Hero() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 2.2 }}
-            className="mt-12 inline-flex flex-col md:flex-row items-center gap-4 md:gap-8 border border-primary/25 bg-black/40 backdrop-blur-md px-7 py-4 hover:border-primary/60 transition-colors"
+            className="mt-12 short:mt-5! short:py-2.5! inline-flex flex-col md:flex-row items-center gap-4 md:gap-8 border border-primary/25 bg-black/40 backdrop-blur-md px-7 py-4 hover:border-primary/60 transition-colors"
           >
             <div className="text-left">
               <p className="text-primary/70 text-[10px] uppercase tracking-[0.4em]">Próxima festa</p>
@@ -174,7 +174,7 @@ export default function Hero() {
         className="absolute bottom-6 left-0 right-0 z-10 hidden md:flex items-center justify-between container mx-auto px-6 text-[10px] uppercase tracking-[0.35em] text-foreground/35"
       >
         <span className="flex items-center gap-2"><MapPin size={12} className="text-primary/60" /> Aparecida de Goiânia — GO</span>
-        <a href="#sobre" className="flex flex-col items-center gap-2 hover:text-primary transition-colors">
+        <a href="#sobre" className="short:hidden! flex flex-col items-center gap-2 hover:text-primary transition-colors">
           Role
           <motion.span animate={{ y: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 1.8 }} className="block w-px h-10 bg-gradient-to-b from-primary to-transparent" />
         </a>
