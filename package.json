@@ -11,7 +11,7 @@
   "private": true,
   "devDependencies": {
     "prettier": "^3.10.3",
-    "typescript": "~5.9.3"
+    "typescript": "~7.0.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
