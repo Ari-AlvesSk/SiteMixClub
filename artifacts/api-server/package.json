@@ -13,7 +13,7 @@
     "@workspace/api-zod": "workspace:*",
     "cors": "^2.8.6",
     "express": "^5.3.0",
-    "mongoose": "^9.13.4",
+    "mongoose": "^9.13.5",
     "nodemailer": "^10.6.7",
     "pino": "^9.14.0",
     "pino-http": "^10.5.0",
